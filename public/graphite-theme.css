@@ -564,12 +564,6 @@ html body.results-redesign .results-tv-card.broadcast-open .results-tv-status {
   }
 }
 
-/* Preserve the whole tournament collage inside the TV Table 2 frame. */
-html body.results-redesign #taula-2 .results-tv-poster {
-  object-fit: contain;
-  object-position: center;
-}
-
 .results-desktop-title,
 .results-desktop-logo {
   display: none;
