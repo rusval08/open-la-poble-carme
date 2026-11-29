@@ -1,6 +1,6 @@
 (function(){
  'use strict';const board=document.querySelector('#bracketCurrent');if(!board)return;document.body.classList.add('quadrant-viewer');
- const toolbar=document.createElement('nav');toolbar.className='quadrant-viewer-toolbar';toolbar.setAttribute('aria-label','Vista del quadrant');toolbar.innerHTML='<a href="/resultats" aria-label="Tornar als resultats">← Inici</a><span class="quadrant-viewer-title">Quadrant en directe</span><span class="quadrant-viewer-hint" role="status">Arrossega per moure · Pinça o roda per ampliar · Doble toc per tornar a la mida inicial</span>';document.body.append(toolbar);
+ const toolbar=document.createElement('nav');toolbar.className='quadrant-viewer-toolbar';toolbar.setAttribute('aria-label','Vista del quadrant');toolbar.innerHTML='<a href="/resultats" aria-label="Tornar als resultats">← Resultats</a><span class="quadrant-viewer-title">Quadrant en directe</span><span class="quadrant-viewer-hint" role="status">Arrossega per moure · Pinça o roda per ampliar · Doble toc per tornar a la mida inicial</span>';document.body.append(toolbar);
  let scale=1,minimumScale=1,atMinimum=true,canvas,paper,baseW=3180,baseH=1880,origin={x:0,y:0},frame,lastTap=null,moved=false,view={left:0,top:0};
  const pointers=new Map(),margin=16;
  function remember(){view={left:board.scrollLeft,top:board.scrollTop}}

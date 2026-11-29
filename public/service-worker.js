@@ -1,12 +1,20 @@
-const CACHE_NAME='cpool-public-app-v112-tv-table-poster';
+const CACHE_NAME='cpool-public-app-v113-doble-directe';
 const PAGES=new Set(['/resultats','/resultats.html','/quadrant','/quadrant.html','/estadistiques','/estadistiques.html','/historial.html','/enfrontaments.html','/pantalla.html','/tv-directe.html','/tv-table','/tv-table.html','/instal-lar.html','/offline.html']);
-const CORE=['/graphite-theme.css?v=15','/app-polish.css?v=20261109-1','/mobile.css?v=20261106-1','/offline.html','/resultats','/styles.css','/resultats-theme.css','/results-sponsor-grid.css?v=1','/resultats-layout.css?v=20261129-desktop-tables','/resultats.js?v=6','/results-motion.css?v=20261103-1','/results-motion.js?v=20261103-1','/results-large.css?v=20261101-1','/results-large.js?v=20261101-1','/connection.js?v=20261120-1','/connection.css?v=20261106-1','/logo.js','/pwa.js','/cpool-logo.png','/patrocinadors-20261102.jpg','/vrp-blanc.webp','/tv-table-1-carme.webp','/tv-table-2-collage.webp','/manifest.webmanifest'];
+const CORE=[
+ '/offline.html','/resultats','/styles.css','/graphite-theme.css?v=16',
+ '/resultats-layout.css?v=doble-directe','/resultats.js?v=7','/connection.js?v=20261120-1',
+ '/connection.css?v=20261106-1','/app-polish.css?v=20261109-1','/mobile.css?v=20261106-1',
+ '/logo.js','/resultats-theme.css','/pwa.js','/cpool-logo.png','/patrocinadors-20261102.jpg',
+ '/vrp-blanc.webp','/tv-table-1-carme.webp','/tv-table-2-collage.webp','/manifest.webmanifest'
+];
 const PRIVATE=new Set(['/admin-workspace.js','/sponsor-screen-admin.js','/broadcast-admin.js','/admin.js','/app.js','/server-guard.js','/live-relay-server.js','/championship-backup.js','/production-admin.js','/operations-admin.js','/quadrant-control.js','/jugadors.js']);
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE_NAME);await Promise.allSettled(CORE.map(async url=>{const r=await fetch(url,{cache:'reload'});if(r.ok&&r.headers.get('X-CPool-App')==='1')await cache.put(url,r)}));await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('cpool-public-app-')&&key!==CACHE_NAME)await caches.delete(key);await self.clients.claim()})()));
 self.addEventListener('fetch',event=>{
  const req=event.request,u=new URL(req.url);if(req.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api/')||PRIVATE.has(u.pathname)||u.pathname==='/service-worker.js')return;
- const navigation=req.mode==='navigate';if(navigation&&!PAGES.has(u.pathname))return;
+ const navigation=req.mode==='navigate';
+ if(navigation&&(!PAGES.has(u.pathname)||
+    (['/resultats','/resultats.html'].includes(u.pathname)&&u.searchParams.get('pantalla')==='1')))return;
  if(!navigation&&!/\.(?:js|css|png|jpe?g|webp|svg|webmanifest)$/.test(u.pathname))return;
  const fastLaunch=!navigation&&CORE.includes(u.pathname+u.search);
  const cacheReady=caches.open(CACHE_NAME);

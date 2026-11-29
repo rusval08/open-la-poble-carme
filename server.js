@@ -1252,14 +1252,29 @@ function restorePendingFinishes() {
 }
 
 function serveStatic(req, res) {
-  let urlPath;try{urlPath=decodeURIComponent(new URL(req.url,'http://localhost').pathname)}catch{sendJson(res,400,{error:'Adreça no vàlida'});return}
+  const requestedUrl = new URL(req.url, "http://localhost");
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent(requestedUrl.pathname);
+  } catch {
+    sendJson(res, 400, { error: "Adreça no vàlida" });
+    return;
+  }
+  if (["/directe", "/directe.html"].includes(urlPath)) {
+    sendRedirect(res, "/resultats" + requestedUrl.search);
+    return;
+  }
+  if (["/resultats", "/resultats.html"].includes(urlPath) &&
+      requestedUrl.searchParams.get("pantalla") === "1") {
+    sendRedirect(res, "/pantalla.html");
+    return;
+  }
   if (urlPath === "/") urlPath = "/admin.html";
   if (urlPath === "/admin") urlPath = "/admin-home.html";
   if (urlPath === "/control") urlPath = "/index.html";
   if (urlPath === "/login") urlPath = "/login.html";
   if (["/control-login", "/control-login.html"].includes(urlPath)) {
-    const original = new URL(req.url, "http://localhost");
-    sendRedirect(res, "/login" + original.search);
+    sendRedirect(res, "/login" + requestedUrl.search);
     return;
   }
   if (urlPath.startsWith("/scoreboard/")) urlPath = "/scoreboard.html";
@@ -1273,8 +1288,6 @@ function serveStatic(req, res) {
   if (urlPath === "/quadrant-admin") urlPath = "/quadrant-admin.html";
   if (urlPath === "/quadrant-control") urlPath = "/quadrant-control.html";
   if (urlPath === "/jugadors") urlPath = "/jugadors.html";
-  if (urlPath === "/directe") urlPath = "/directe.html";
-  const requestedUrl = new URL(req.url, "http://localhost");
   if ((isAdminProtectedPage(urlPath) || isControlProtectedPage(urlPath)) && !isAdmin(req)) {
     sendRedirect(
       res,
@@ -1284,7 +1297,7 @@ function serveStatic(req, res) {
   }
 
   if(['/live-relay-server.js','/server-guard.js','/recordings-server.js','/broadcast-gate-server.js'].includes(urlPath)){sendJson(res,404,{error:'No trobat'});return}
-  const privateTvPreview=isAdmin(req)&&new URL(req.url,'http://localhost').searchParams.get('preview')==='admin';
+  const privateTvPreview=isAdmin(req)&&requestedUrl.searchParams.get('preview')==='admin';
   if(['/tv-directe.html','/tv-table.html'].includes(urlPath)&&!broadcastGate.status().open&&!privateTvPreview)urlPath='/broadcast-hold.html';
   const filePath = path.resolve(PUBLIC_DIR,'.'+urlPath);
   if (!filePath.startsWith(PUBLIC_DIR+path.sep)) {
@@ -1311,7 +1324,7 @@ function serveStatic(req, res) {
         html = html.replace("<h1>Emissió encara no oberta</h1>", `<h1>TV Table ${selectedTv}</h1>`)
           .replace("Estem preparant les TV Table.", "L’emissió d’aquesta taula encara no està oberta.");
       }
-      html = html.replace('</head>', '<link rel="stylesheet" href="/graphite-theme.css?v=15"></head>');
+      html = html.replace('</head>', '<link rel="stylesheet" href="/graphite-theme.css?v=16"></head>');
       res.end(html)}else res.end(content);
   });
 }

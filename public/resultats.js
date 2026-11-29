@@ -1,13 +1,8 @@
 window.CPoolEscape=window.CPoolEscape||function(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
-const resultsGrid = document.querySelector("#resultsGrid");
-const liveNowSection = document.querySelector("#liveNowSection");
+const otherTables = document.querySelector("#otherTables");
 const finishBanner = document.querySelector("#finishBanner");
 const tournamentNameElements = document.querySelectorAll(
   "[data-tournament-name]",
-);
-const winTargetElements = document.querySelectorAll("[data-win-target]");
-const winTargetTextElements = document.querySelectorAll(
-  "[data-win-target-text]",
 );
 let resultsState = {
   settings: { tournamentName: "Open la Pobla", winTarget: 5 },
@@ -30,29 +25,9 @@ function resultWinner(board) {
     return board.awayName;
   return null;
 }
-function isActiveBoard(board) {
-  const hasPlayers =
-    board.homeName !== "JUGADOR LOCAL" || board.awayName !== "JUGADOR VISITANT";
-  const hasScore = board.homeScore > 0 || board.awayScore > 0;
-  return (
-    hasPlayers &&
-    !resultWinner(board) &&
-    (hasScore || board.status !== "Preparat")
-  );
-}
-function renderLiveNow() {
-  const active = resultsState.scoreboards.filter(isActiveBoard);
-  if (!active.length) {
-    liveNowSection.innerHTML = `<article class="live-now-card empty"><span>En joc ara</span><strong>Cap partida activa</strong><p>Les taules apareixeran aqui quan comenci un enfrontament.</p></article>`;
-    return;
-  }
-  liveNowSection.innerHTML = `<article class="live-now-card"><span>En joc ara</span><strong>${active.length} partida${active.length === 1 ? "" : "es"} activa${active.length === 1 ? "" : "s"}</strong><div class="live-now-list">${active.map((board) => `<a href="#taula-${window.CPoolEscape(board.id)}"><b>${window.CPoolEscape(board.title)}</b><em>${window.CPoolEscape(board.homeName)} ${board.homeScore} - ${board.awayScore} ${window.CPoolEscape(board.awayName)}</em></a>`).join("")}</div></article>`;
-}
-const largeResults = new URLSearchParams(location.search).get("pantalla") === "1";
 const tvCards = [...document.querySelectorAll(".results-tv-card")];
 
 function renderTvTables() {
-  if (largeResults) return;
   for (const [index, card] of tvCards.entries()) {
     const number = index + 1;
     const board = resultsState.scoreboards.find(item => Number(item.id) === number);
@@ -128,37 +103,13 @@ function renderResults() {
     element.textContent =
       resultsState.settings?.tournamentName || "Open la Pobla";
   });
-  winTargetElements.forEach((element) => {
-    element.textContent = winTarget();
-  });
-  winTargetTextElements.forEach((element) => {
-    element.textContent = "El format de cada partit s’indica a la seva taula.";
-  });
-  renderLiveNow();
   renderTvTables();
-  if (!largeResults) {
-    const otherTables = document.querySelector("#otherTables");
-    if (otherTables) {
-      const escape = window.CPoolEscape;
-      const now = performance.now();
-      otherTables.innerHTML = resultsState.scoreboards
-        .filter(board => ![1, 2].includes(Number(board.id)))
-        .map(board => `<div class="results-table-row" id="taula-${escape(board.id)}"><span>${escape(board.title)}</span><span>${escape(board.homeName)} – ${escape(board.awayName)}</span><strong>${renderOtherScore(board, "home", now)} – ${renderOtherScore(board, "away", now)}</strong></div>`)
-        .join("") || "<p>Encara no hi ha resultats.</p>";
-    }
-  }
-  resultsGrid.innerHTML = resultsState.scoreboards
-    .filter(board => largeResults || tvCards.length === 0 || ![1, 2].includes(Number(board.id)))
-    .map((board) => {
-      const winner = resultWinner(board);
-      const previous = previousScores.get(board.id);
-      const homeRaised =
-        hasRenderedResults && previous && board.homeScore > previous.homeScore;
-      const awayRaised =
-        hasRenderedResults && previous && board.awayScore > previous.awayScore;
-      return `<article class="result-card theme-${window.CPoolEscape(board.theme)}">${largeResults ? `<span id="taula-${window.CPoolEscape(board.id)}" class="anchor-target"></span>` : ""}<div class="result-title"><span>${window.CPoolEscape(board.title)}</span><small>${winner ? "Final" : `A ${winTarget(board)}`}</small></div><div class="result-score"><div class="result-player ${homeRaised ? "player-flash" : ""}"><strong>${window.CPoolEscape(board.homeName)}</strong><span class="${homeRaised ? "score-flash" : ""}">${board.homeScore}</span></div><div class="result-divider">-</div><div class="result-player right ${awayRaised ? "player-flash" : ""}"><strong>${window.CPoolEscape(board.awayName)}</strong><span class="${awayRaised ? "score-flash" : ""}">${board.awayScore}</span></div></div><div class="result-winner">${winner ? `Guanya: ${window.CPoolEscape(winner)}` : `Partit a ${winTarget(board)} guanyades`}</div></article>`;
-    })
-    .join("");
+  const escape = window.CPoolEscape;
+  const now = performance.now();
+  otherTables.innerHTML = resultsState.scoreboards
+    .filter(board => ![1, 2].includes(Number(board.id)))
+    .map(board => `<div class="results-table-row" id="taula-${escape(board.id)}"><span>${escape(board.title)}</span><span>${escape(board.homeName)} – ${escape(board.awayName)}</span><strong>${renderOtherScore(board, "home", now)} – ${renderOtherScore(board, "away", now)}</strong></div>`)
+    .join("") || "<p>Encara no hi ha resultats.</p>";
   previousScores = new Map(
     resultsState.scoreboards.map((board) => [
       board.id,
@@ -210,7 +161,7 @@ async function refreshResults() {
 function initResults() {
   const refresh = () => refreshResults().catch(() => {});
   setInterval(refresh, 2000);
-  if (!largeResults && tvCards.length) setInterval(refreshTableLiveStatus, 1000);
+  setInterval(refreshTableLiveStatus, 1000);
   refresh();
   const events = new EventSource("/api/events");
   events.onmessage = (event) => {
