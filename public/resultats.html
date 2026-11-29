@@ -3,105 +3,123 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101517">
+  <meta name="theme-color" content="#151318">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="CPool">
-  <title>Resultats en directe</title>
+  <title>Open de Carme · Resultats en directe</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/cpool-logo.png">
-  <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/resultats-layout.css?v=doble-directe">
+  <link rel="stylesheet" href="/resultats-layout.css?v=visor">
   <script src="/pwa.js" defer></script>
-  <script src="/resultats.js?v=7" defer></script>
+  <script src="/resultats.js?v=8" defer></script>
 </head>
 <body class="results-page">
-  <header class="results-masthead">
-    <div class="results-wordmark"><img src="/cpool-logo.png" width="29" height="29" alt="">Carme 8 Pool</div>
-    <nav class="results-nav" aria-label="Navegació principal">
-      <a href="/resultats" aria-current="page">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h4v9H3zm7-5h4v14h-4zm7-5h4v19h-4z"/></svg>
-        Resultats
-      </a>
-      <a href="/quadrant">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3h11v5H7v5H2m11-5h9v10h-9m-6-5v9h6v-4"/></svg>
-        Quadrant
-      </a>
-    </nav>
+  <header class="top">
+    <div class="shell">
+      <div class="brand">
+        <img src="/cpool-logo.png" width="36" height="36" alt="">
+        <div><strong>Carme 8 Pool</strong><p>Campionat de blackball</p></div>
+      </div>
+      <nav class="results-nav" aria-label="Navegació principal">
+        <a href="#emissions" aria-current="page">Emissions</a>
+        <a href="#marcadors">Resultats</a>
+        <a href="/quadrant">Quadrant</a>
+      </nav>
+    </div>
   </header>
-  <main class="results-main">
-    <div class="results-title">
-      <h1 data-tournament-name>Open la Pobla</h1>
-      <p>Resultats en directe</p>
-    </div>
-    <section class="finish-banner" id="finishBanner" role="status" hidden></section>
-    <div class="results-tv-grid">
-      <article class="results-tv-card" id="taula-1">
-        <div class="results-tv-video">
-          <img class="results-tv-poster" src="/tv-table-1-carme.webp" alt="Imatges de billar de la TV Table 1" fetchpriority="high">
+  <main id="emissions">
+    <div class="shell">
+      <header class="heading"><h1 data-tournament-name>Open de Carme</h1></header>
+      <section class="finish-banner" id="finishBanner" role="status" hidden></section>
+      <section class="studio" aria-label="Emissions de les taules">
+        <article class="viewer" aria-labelledby="viewerTitle">
+          <div id="viewerVideo">
+            <img src="/tv-table-1-carme.webp" alt="Els guanyadors amb els trofeus de l’Open de Carme" fetchpriority="high">
+          </div>
+          <header class="viewer-footer">
+            <h2 id="viewerTitle">TV Table 1</h2>
+            <span id="viewerStatus" class="state viewer-status">Sense emissió</span>
+            <a id="viewerLink" href="/tv-table-1-carme.webp" aria-haspopup="dialog">Amplia la imatge</a>
+          </header>
+          <div class="tv-score" id="tvScore" hidden><span></span><strong></strong><span></span></div>
+        </article>
+        <div class="cameras" role="group" aria-label="Tria la taula">
+          <button class="camera" type="button" data-table="1" aria-pressed="true" aria-controls="viewerVideo">
+            <img src="/tv-table-1-carme.webp" alt="Els guanyadors amb els trofeus de l’Open de Carme">
+            <span>TV Table 1 <small class="state">Sense emissió</small></span>
+          </button>
+          <button class="camera" type="button" data-table="2" aria-pressed="false" aria-controls="viewerVideo">
+            <img src="/tv-table-2-collage.webp" alt="Collage de competició de la TV Table 2">
+            <span>TV Table 2 <small class="state">Sense emissió</small></span>
+          </button>
         </div>
-        <header>
-          <h2>TV Table 1</h2>
-          <span class="results-tv-status" role="status">Sense emissió</span>
-          <a href="/tv-directe.html?taula=1" aria-label="Ampliar el directe de TV Table 1">⛶</a>
-        </header>
-        <div class="results-tv-score" hidden><span>—</span><strong>—</strong><span>—</span></div>
-      </article>
-      <article class="results-tv-card" id="taula-2">
-        <div class="results-tv-video">
-          <img class="results-tv-poster" src="/tv-table-2-collage.webp" alt="Imatges de billar de la TV Table 2" fetchpriority="high">
-        </div>
-        <header>
-          <h2>TV Table 2</h2>
-          <span class="results-tv-status" role="status">Sense emissió</span>
-          <a href="/tv-directe.html?taula=2" aria-label="Ampliar el directe de TV Table 2">⛶</a>
-        </header>
-        <div class="results-tv-score" hidden><span>—</span><strong>—</strong><span>—</span></div>
-      </article>
+      </section>
+      <div class="below">
+        <section id="marcadors" aria-labelledby="scores-title">
+          <div class="section-heading"><h2 id="scores-title">Marcadors</h2></div>
+          <ul class="matches" id="otherTables"><li class="empty">Carregant els marcadors…</li></ul>
+        </section>
+        <section aria-labelledby="schedule-title">
+          <div class="section-heading"><h2 id="schedule-title">Partits pendents</h2></div>
+          <ul class="matches" id="upcomingMatches"><li class="empty">Carregant els partits…</li></ul>
+        </section>
+        <section class="sponsor-strip" aria-labelledby="sponsors-title">
+          <div class="section-heading">
+            <h2 id="sponsors-title">Patrocinadors</h2>
+            <button type="button" data-dialog="sponsors" aria-haspopup="dialog" aria-controls="sponsors">Veure’ls tots</button>
+          </div>
+          <div class="logos">
+            <img src="/sponsors/01-01.webp" alt="Changan · Grup Basols" loading="lazy" decoding="async">
+            <img src="/vrp-blanc.webp" alt="VRP" loading="lazy" decoding="async">
+            <img src="/sponsors/01-03.webp" alt="Hotel Robert" loading="lazy" decoding="async">
+          </div>
+        </section>
+      </div>
     </div>
-    <section class="results-other" id="resultats-campionat" aria-labelledby="otherTablesTitle">
-      <h2 id="otherTablesTitle">Altres taules</h2>
-      <div id="otherTables"></div>
-    </section>
-    <section class="results-sponsors" aria-labelledby="resultsSponsorsTitle">
-      <h2 id="resultsSponsorsTitle">Patrocinadors</h2>
-      <a href="/patrocinadors-20261102.jpg" aria-label="Ampliar el cartell dels patrocinadors">
-        <span class="results-sponsor-primary">
-          <img src="/sponsors/01-01.webp" alt="Changan · Grup Basols" loading="lazy" decoding="async">
-          <img src="/vrp-blanc.webp" alt="VRP" loading="lazy" decoding="async">
-          <img src="/sponsors/01-03.webp" alt="Hotel Robert" loading="lazy" decoding="async">
-        </span>
-        <span class="results-sponsor-logos">
-          <img src="/sponsors/02-01.webp" alt="Acosta" loading="lazy" decoding="async">
-          <img src="/sponsors/02-02.webp" alt="Alicatados Acosta" loading="lazy" decoding="async">
-          <img src="/sponsors/02-03.webp" alt="Carpi Restaurant" loading="lazy" decoding="async">
-          <img src="/sponsors/02-04.webp" alt="Cal Frare" loading="lazy" decoding="async">
-          <img src="/sponsors/02-05.webp" alt="Les Comes" loading="lazy" decoding="async">
-          <img src="/sponsors/02-06.webp" alt="Alexis Jiménez" loading="lazy" decoding="async">
-          <img src="/sponsors/02-07.webp" alt="Clònic" loading="lazy" decoding="async">
-          <img src="/sponsors/03-01.webp" alt="Jordi Bartolí Bodo" loading="lazy" decoding="async">
-          <img src="/sponsors/03-02.webp" alt="Graus i Fills" loading="lazy" decoding="async">
-          <img src="/sponsors/03-03.webp" alt="JL" loading="lazy" decoding="async">
-          <img src="/sponsors/03-04.webp" alt="Marín" loading="lazy" decoding="async">
-          <img src="/sponsors/03-05.webp" alt="L’Estanc de la Pobla" loading="lazy" decoding="async">
-          <img src="/sponsors/03-06.webp" alt="Llorens" loading="lazy" decoding="async">
-          <img src="/sponsors/03-07.webp" alt="Quim Perruquer" loading="lazy" decoding="async">
-          <img src="/sponsors/04-01.webp" alt="Terotex 26" loading="lazy" decoding="async">
-          <img src="/sponsors/04-02.webp" alt="Antoni Graells" loading="lazy" decoding="async">
-          <img src="/sponsors/04-03.webp" alt="Fustec" loading="lazy" decoding="async">
-          <img src="/sponsors/04-04.webp" alt="Bolarín Candús" loading="lazy" decoding="async">
-          <img src="/sponsors/04-05.webp" alt="Taller Ferrer Comas" loading="lazy" decoding="async">
-          <img src="/sponsors/04-06.webp" alt="Patrocinador de mecànica" loading="lazy" decoding="async">
-          <img src="/sponsors/04-07.webp" alt="TruckBus" loading="lazy" decoding="async">
-          <img src="/sponsors/05-01.webp" alt="Corakal" loading="lazy" decoding="async">
-          <img src="/sponsors/05-02.webp" alt="Excavacions Anoia" loading="lazy" decoding="async">
-          <img src="/sponsors/05-03.webp" alt="Bar Pubill" loading="lazy" decoding="async">
-          <img src="/sponsors/05-04.webp" alt="Auto Plans d’Arau · Jordi Còdol" loading="lazy" decoding="async">
-          <img src="/sponsors/05-05.webp" alt="Cereals Anoia" loading="lazy" decoding="async">
-          <img src="/sponsors/05-06.webp" alt="Fusteria Enric Argelich" loading="lazy" decoding="async">
-          <img src="/sponsors/05-07.webp" alt="TV7" loading="lazy" decoding="async">
-        </span>
-      </a>
-    </section>
   </main>
+  <dialog id="photo" aria-labelledby="photo-title">
+    <header><h2 id="photo-title">Foto de TV Table</h2><form method="dialog"><button class="dialog-close" type="submit">Tanca</button></form></header>
+    <img class="enlarged" alt="">
+  </dialog>
+  <dialog id="sponsors" aria-labelledby="all-sponsors-title">
+    <header><h2 id="all-sponsors-title">Patrocinadors</h2><form method="dialog"><button class="dialog-close" type="submit">Tanca</button></form></header>
+    <div class="logos">
+      <img src="/sponsors/01-01.webp" alt="Changan · Grup Basols" loading="lazy" decoding="async">
+      <img src="/vrp-blanc.webp" alt="VRP" loading="lazy" decoding="async">
+      <img src="/sponsors/01-03.webp" alt="Hotel Robert" loading="lazy" decoding="async">
+    </div>
+    <div class="logos partners">
+      <span class="joined">
+        <img src="/sponsors/02-01.webp" alt="Acosta" loading="lazy" decoding="async">
+        <img src="/sponsors/02-02.webp" alt="Alicatados Acosta" loading="lazy" decoding="async">
+      </span>
+      <img src="/sponsors/02-03.webp" alt="Carpi Restaurant" loading="lazy" decoding="async">
+      <img src="/sponsors/02-04.webp" alt="Cal Frare" loading="lazy" decoding="async">
+      <img src="/sponsors/02-05.webp" alt="Les Comes" loading="lazy" decoding="async">
+      <img src="/sponsors/02-06.webp" alt="Alexis Jiménez" loading="lazy" decoding="async">
+      <img src="/sponsors/02-07.webp" alt="Clònic" loading="lazy" decoding="async">
+      <img src="/sponsors/03-01.webp" alt="Jordi Bartolí Bodo" loading="lazy" decoding="async">
+      <img src="/sponsors/03-02.webp" alt="Graus i Fills" loading="lazy" decoding="async">
+      <img src="/sponsors/03-03.webp" alt="JL" loading="lazy" decoding="async">
+      <img src="/sponsors/03-04.webp" alt="Marín" loading="lazy" decoding="async">
+      <img src="/sponsors/03-05.webp" alt="L’Estanc de la Pobla" loading="lazy" decoding="async">
+      <img src="/sponsors/03-06.webp" alt="Llorens" loading="lazy" decoding="async">
+      <img src="/sponsors/03-07.webp" alt="Quim Perruquer" loading="lazy" decoding="async">
+      <img src="/sponsors/04-01.webp" alt="Terotex 26" loading="lazy" decoding="async">
+      <img src="/sponsors/04-02.webp" alt="Antoni Graells" loading="lazy" decoding="async">
+      <img src="/sponsors/04-03.webp" alt="Fustec" loading="lazy" decoding="async">
+      <img src="/sponsors/04-04.webp" alt="Bolarín Candús" loading="lazy" decoding="async">
+      <img src="/sponsors/04-05.webp" alt="Taller Ferrer Comas" loading="lazy" decoding="async">
+      <img src="/sponsors/04-06.webp" alt="Patrocinador de mecànica" loading="lazy" decoding="async">
+      <img src="/sponsors/04-07.webp" alt="TruckBus" loading="lazy" decoding="async">
+      <img src="/sponsors/05-01.webp" alt="Corakal" loading="lazy" decoding="async">
+      <img src="/sponsors/05-02.webp" alt="Excavacions Anoia" loading="lazy" decoding="async">
+      <img src="/sponsors/05-03.webp" alt="Bar Pubill" loading="lazy" decoding="async">
+      <img src="/sponsors/05-04.webp" alt="Auto Plans d’Arau · Jordi Còdol" loading="lazy" decoding="async">
+      <img src="/sponsors/05-05.webp" alt="Cereals Anoia" loading="lazy" decoding="async">
+      <img src="/sponsors/05-06.webp" alt="Fusteria Enric Argelich" loading="lazy" decoding="async">
+      <img src="/sponsors/05-07.webp" alt="TV7" loading="lazy" decoding="async">
+    </div>
+  </dialog>
 </body>
 </html>

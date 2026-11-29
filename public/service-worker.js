@@ -1,8 +1,8 @@
-const CACHE_NAME='cpool-public-app-v113-doble-directe';
+const CACHE_NAME='cpool-public-app-v114-visor';
 const PAGES=new Set(['/resultats','/resultats.html','/quadrant','/quadrant.html','/estadistiques','/estadistiques.html','/historial.html','/enfrontaments.html','/pantalla.html','/tv-directe.html','/tv-table','/tv-table.html','/instal-lar.html','/offline.html']);
 const CORE=[
  '/offline.html','/resultats','/styles.css','/graphite-theme.css?v=16',
- '/resultats-layout.css?v=doble-directe','/resultats.js?v=7','/connection.js?v=20261120-1',
+ '/resultats-layout.css?v=visor','/resultats.js?v=8','/connection.js?v=20261120-1',
  '/connection.css?v=20261106-1','/app-polish.css?v=20261109-1','/mobile.css?v=20261106-1',
  '/logo.js','/resultats-theme.css','/pwa.js','/cpool-logo.png','/patrocinadors-20261102.jpg',
  '/vrp-blanc.webp','/tv-table-1-carme.webp','/tv-table-2-collage.webp','/manifest.webmanifest'

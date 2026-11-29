@@ -6,8 +6,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#101713",
-  "theme_color": "#123528",
+  "background_color": "#151318",
+  "theme_color": "#151318",
   "icons": [
     {
       "src": "/cpool-logo.png",
