@@ -378,14 +378,6 @@ body.tv-directe-body.results-tv-embed .tv-video {
   }
   .results-redesign .results-tv-score,
   .results-table-row { font-size: clamp(.85rem, 1.15vw, 1.25rem); }
-  #otherTables {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-flow: column;
-    grid-template-rows: repeat(3, auto);
-    column-gap: 24px;
-  }
-  .results-table-row:nth-child(4) { border-top: 0; }
   .results-sponsors:has(.sponsor-ticker) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);

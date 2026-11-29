@@ -261,15 +261,6 @@ html body.results-redesign .results-other > h3 {
     grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
   }
 
-  html body.results-redesign:not(.results-large) .results-tv-grid > #taula-1 {
-    grid-column: 1;
-    grid-row: span 2;
-  }
-
-  html body.results-redesign:not(.results-large) .results-tv-grid > :is(#taula-2, .results-sponsors) {
-    grid-column: 2;
-  }
-
   html body.results-redesign:not(.results-large) #taula-1 .results-tv-video {
     flex: 1;
     min-height: 0;
@@ -562,8 +553,15 @@ html body.results-redesign .results-tv-card.broadcast-open .results-tv-status {
     grid-template-rows: auto;
   }
 
+  html body.results-redesign:not(.results-large) .results-tv-grid > .results-other {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+  }
+
   html body.results-redesign:not(.results-large) .results-tv-grid > .results-sponsors {
-    grid-column: 1 / -1;
+    grid-column: 2;
+    grid-row: 2;
   }
 }
 
@@ -574,13 +572,6 @@ html body.results-redesign .results-tv-card.broadcast-open .results-tv-status {
 
   html body.results-redesign .results-tv-card.broadcast-open .results-tv-video {
     border-color: #ff3547;
-  }
-}
-
-@media (min-width: 720px) {
-  html body.results-redesign:not(.results-large) .results-tv-grid > :is(#taula-1, #taula-2) {
-    grid-column: auto;
-    grid-row: auto;
   }
 }
 
