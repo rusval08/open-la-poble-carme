@@ -108,6 +108,7 @@ for(const id of ['cameraPlan','galleryPlan','planExample'])$(id).addEventListene
 for(const id of ['export','obj','saveProject']){const prev=$(id).onclick;$(id).onclick=e=>{if(sourceName==='Foto del plànol'&&$('planMode').value==='technical'&&(!$('confirmPlan').checked||!planValid)){planNote('Revisa les cotes X/Y/Z i els forats, i marca la casella de confirmació.');$('photoPanel').scrollIntoView({block:'start'});return;}return prev.call($(id),e);};}
 
 function vectorMesh(loops,z){
+ loops=loops.map(L=>L.map(p=>p.map(x=>Math.round(x*1e5)/1e5)).filter((p,i,A)=>{let q=A[(i+A.length-1)%A.length];return p[0]!==q[0]||p[1]!==q[1];}));
  // Horizontal slab triangulation, shared horizontal subdivisions and boundary walls.
  const eps=1e-7,round=x=>Math.round(x*1e7)/1e7,ys=[...new Set(loops.flatMap(l=>l.map(p=>round(p[1]))))].sort((a,b)=>a-b);
  const edges=loops.flatMap(l=>l.map((a,i)=>[a,l[(i+1)%l.length]]).filter(([a,b])=>Math.abs(a[1]-b[1])>eps));
