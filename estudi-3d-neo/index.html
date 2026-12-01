@@ -50,7 +50,30 @@ button{background:linear-gradient(155deg,#243851,#101a2b);border-color:#4b658d}
 #manualCAD svg{display:block;width:100%;height:auto;max-height:320px;background:#f8fbff;border:1px solid #537195;border-radius:5px}
 #manualCAD .manual-status{white-space:pre-line;margin:8px 0;color:#a8dcff}
 @media(max-width:700px){#manualCAD .manual-grid{grid-template-columns:1fr}#manualCAD .manual-row{grid-template-columns:repeat(3,minmax(0,1fr))}#manualCAD .manual-row button{min-height:42px}#manualCAD .manual-row input,#manualCAD .manual-row select{font-size:14px}#manualCADOpen{font-size:11px}}
-</style></head><body><main><header><div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 3 43 14 43 34 24 45 5 34 5 14Z" stroke="#29e4ff" stroke-width="2.5"/><path d="M5 14 24 25 43 14 M24 25V45" stroke="#b276ff" stroke-width="2.5"/></svg></div><div><h1>3D electrónica igualada</h1><small>DE PLÀNOLS A IMPRESSIÓ 3D · TOT TIPUS DE PECES</small></div></div><div class="tag">V34 · 2D + 3D</div></header>
+
+/* V35: touch and desktop dimension editing */
+#cadEditSVG .edit-dim,#manualPreview .edit-dim{cursor:pointer;fill:#135bb4;font-weight:750;paint-order:stroke;stroke:#f8fbff;stroke-width:3px;stroke-linejoin:round;touch-action:manipulation}
+#cadEditSVG .edit-dim:hover,#manualPreview .edit-dim:hover,#cadEditSVG .edit-dim:focus,#manualPreview .edit-dim:focus{fill:#b85b00;outline:none}
+#manualPreview .edit-dim{font-size:15px}
+#dimensionDialog{position:fixed;inset:0;z-index:90;background:#02060ad9;display:grid;place-items:center;padding:12px;backdrop-filter:blur(5px)}
+#dimensionDialog[hidden]{display:none!important}
+#dimensionDialog form{width:min(100%,400px);background:#121f34;border:1px solid #599bd8;border-radius:10px;padding:18px;box-shadow:0 12px 50px #000b}
+#dimensionDialog input{font-size:24px;padding:12px;margin:12px 0}
+#dimensionDialog .actions{display:grid;grid-template-columns:1fr 1fr}
+#dimensionDialog .actions button{min-height:48px}
+#dimensionDialog .warn{min-height:20px}
+#manualCAD .manual-toolbar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#manualCAD .manual-toolbar button{flex:1;min-width:100px}
+#manualPreview{touch-action:manipulation}
+#manualCAD .manual-row label[hidden]{display:none!important}
+#manualCAD .manual-row{grid-template-columns:1.2fr repeat(4,minmax(0,1fr)) auto}
+#manualCAD .manual-row label{min-width:0}
+#manualCAD .manual-row input{min-width:0}
+#cadTouchTools{padding:7px;display:flex;gap:5px;flex-wrap:wrap}
+#cadTouchTools button{flex:1;min-width:95px;min-height:42px}
+#cadTouchTools .notice{width:100%;margin:0}
+@media(max-width:700px){#manualCAD .manual-row{grid-template-columns:repeat(3,minmax(0,1fr))}#manualCAD .manual-grid .fields{grid-template-columns:repeat(2,minmax(0,1fr))}#manualCAD input[type=number],#manualCAD select,#studioEditor input{font-size:16px;min-height:44px}#manualPreview .edit-dim{font-size:21px}#cadEditSVG .edit-dim{font-size:23px}#cadTouchTools button{font-size:11px;min-width:80px}}
+</style></head><body><main><header><div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 3 43 14 43 34 24 45 5 34 5 14Z" stroke="#29e4ff" stroke-width="2.5"/><path d="M5 14 24 25 43 14 M24 25V45" stroke="#b276ff" stroke-width="2.5"/></svg></div><div><h1>3D electrónica igualada</h1><small>DE PLÀNOLS A IMPRESSIÓ 3D · TOT TIPUS DE PECES</small></div></div><div class="tag">V35 · 2D + 3D</div></header>
 <section id="photoPanel" class="panel">
 <div class="studio-scan studio-import-only"><button id="pickPlan" class="primary" type="button" ><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V21H3ZM3 17 9 11 13 15 16 12 21 17M16 7H16.1"/></svg><span>IMPORTAR PLÀNOL</span></button></div><button id="takePlan" type="button" hidden aria-hidden="true" tabindex="-1"></button><button id="freshLive" type="button" hidden aria-hidden="true" tabindex="-1"></button>
 <input id="cameraPlan" type="file" accept="image/*" capture="environment" hidden><input id="galleryPlan" type="file" accept="image/*" hidden><div id="freshFrame" hidden style="position:relative;margin:10px 0"><div style="position:relative;background:#081222;border:1px solid #35eaff;border-radius:12px;overflow:hidden"><video id="freshVideo" autoplay muted playsinline style="width:100%;max-height:440px;display:block;object-fit:contain;background:#081222"></video><canvas id="scanLiveCanvas" hidden aria-label="Escaneig de càmera amb contorn i forats" style="width:100%;max-height:440px;object-fit:contain;display:none;background:#081222"></canvas></div><div class="actions" style="margin-top:8px"><button id="freshSnap" disabled>Fer foto del plànol ↓</button><button id="scanFreeze" disabled>Fixar escaneig</button><button id="scanRetry" disabled>Reprendre escaneig</button></div><p id="scanLegend" class="muted" aria-live="polite">Verd: contorn · Blau: forat seleccionat · Groc: possible buit.</p><div id="scanLiveChoices" class="actions"></div></div><p id="freshCamMsg" class="muted" role="status"></p>
@@ -1438,7 +1461,7 @@ function cadEditRender(st,L){
  const path=L.map(l=>l.map(([x,y],i)=>(i?'L':'M')+px(x).toFixed(3)+' '+py(y).toFixed(3)).join(' ')+'Z').join(' ');
  el('path',{d:path,fill:'#f2f5f8',stroke:'#18232d','stroke-width':2,'stroke-linejoin':'round','fill-rule':'evenodd'});
  function line(x1,y1,x2,y2,ext=false){el('line',{x1,y1,x2,y2,stroke:ext?'#7b9ac1':'#18519b','stroke-width':ext?1:1.5});}
- function label(x,y,t,id,anchor='middle'){let n=el('text',{x,y,'text-anchor':anchor,'class':'edit-dim',tabindex:'0',role:'button','aria-label':'Editar '+t},t);let go=()=>{let inp=$(id);if(inp){inp.focus();inp.scrollIntoView({block:'nearest'});}};n.addEventListener('click',go);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}});}
+ function label(x,y,t,id,anchor='middle'){let n=el('text',{x,y,'text-anchor':anchor,'class':'edit-dim',tabindex:'0',role:'button','aria-label':'Editar '+t},t);let go=()=>{let inp=$(id);if(inp){if(window.openCADDimension)window.openCADDimension(inp,t);else{inp.focus();inp.scrollIntoView({block:'nearest'});}}};n.addEventListener('click',go);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}});}
  function dimX(x1,x2,y,ref,t,id){line(x1,ref,x1,y+5,true);line(x2,ref,x2,y+5,true);line(x1,y,x2,y);line(x1-4,y+4,x1+4,y-4);line(x2-4,y+4,x2+4,y-4);label((x1+x2)/2,y-6,t,id);}
  function dimY(y1,y2,x,ref,t,id){line(ref,y1,x-5,y1,true);line(ref,y2,x-5,y2,true);line(x,y1,x,y2);line(x-4,y1+4,x+4,y1-4);line(x-4,y2+4,x+4,y2-4);label(x+7,(y1+y2)/2+4,t,id,'start');}
  dimX(left,right,bottom+44,bottom,fmt(st.W)+' mm','editW');
@@ -1452,7 +1475,7 @@ function cadEditRender(st,L){
   line(x,y,tx,ty+3,true);label(tx,ty,(i+1)+' · '+title,'editF'+i+'w');
   if(f.kind!=='circle'&&v-u>35)label(x,v+16,'H '+fmt(f.h),'editF'+i+'h');
  });
- el('text',{x:18,y:505,'text-anchor':'start',style:'font-size:11px;fill:#60748a'},'ESTUDI 3D PRO · Vista superior · mm');
+ el('text',{x:18,y:505,'text-anchor':'start',style:'font-size:11px;fill:#60748a'},'3D electrónica igualada · Vista superior · mm');
 }
 function cadEditFields(st){
  ['editW','editH','editZ'].forEach((id,i)=>{$(id).value=Number(st[['W','H','Z'][i]].toFixed(3));});
@@ -1673,7 +1696,22 @@ function geometry(){let mode=el('manualShape').value,W,H,Z=n('manualZ'),outer;if
 if(W<.1||H<.1||W>220||H>215)throw Error('Contorn fora del volum K2 SE (220 × 215 mm).');
 let loops=[outer];for(let row of el('manualFeatures').children){let get=k=>{let a=row.querySelector('[data-k="'+k+'"]');if(!a.value.trim()||!a.checkValidity()||!Number.isFinite(Number(a.value)))throw Error('Revisa les cotes dels buits.');return Number(a.value);};let x=get('x'),y=get('y'),w=get('w');loops.push(row.querySelector('select').value==='circle'?ellipse(x,y,w,w):rect(x,y,w,get('h')));}
 validLoops(loops);return{W,H,Z,loops};}
-function drawPlan(g){let svg=el('manualPreview');svg.replaceChildren();let ns='http://www.w3.org/2000/svg',sc=Math.min(480/g.W,240/g.H),x0=(600-g.W*sc)/2,y0=(340+g.H*sc)/2;let d=g.loops.map(l=>l.map(([x,y],i)=>(i?'L':'M')+(x0+x*sc)+' '+(y0-y*sc)).join(' ')+'Z').join(' ');let path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','#dce5ef');path.setAttribute('fill-rule','evenodd');path.setAttribute('stroke','#172b46');path.setAttribute('stroke-width','2');svg.append(path);for(let [x,y,t] of [[300,25,'X '+g.W.toFixed(2)+' mm'],[300,328,'Y '+g.H.toFixed(2)+' mm · Z '+g.Z.toFixed(2)+' mm']]){let n=document.createElementNS(ns,'text');n.setAttribute('x',x);n.setAttribute('y',y);n.setAttribute('fill','#17467a');n.setAttribute('text-anchor','middle');n.setAttribute('font-size','15');n.textContent=t;svg.append(n);}}
+
+let draftView=null,placeMode='';
+function drawPlan(g){
+ let svg=el('manualPreview');svg.replaceChildren();let ns='http://www.w3.org/2000/svg',sc=Math.min(450/g.W,206/g.H),x0=(600-g.W*sc)/2,y0=(340+g.H*sc)/2,px=x=>x0+x*sc,py=y=>y0-y*sc;draftView={g,sc,x0,y0};
+ function node(tag,attrs,t){let a=document.createElementNS(ns,tag);for(let [k,v] of Object.entries(attrs))a.setAttribute(k,v);if(t!==undefined)a.textContent=t;svg.append(a);return a;}
+ function line(x1,y1,x2,y2,ext=false){node('line',{x1,y1,x2,y2,stroke:ext?'#8aa5c5':'#135bb4','stroke-width':ext?1:1.5});}
+ function label(x,y,t,input,anchor='middle'){let a=node('text',{x,y,'text-anchor':anchor,fill:'#135bb4',class:input?'edit-dim':'','font-size':'15',...(input?{tabindex:'0',role:'button','aria-label':'Editar '+t}:{})},t);if(input){let go=()=>window.openCADDimension(input,t);a.addEventListener('click',ev=>{ev.stopPropagation();go();});a.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();go();}});}}
+ const f=v=>Number(v.toFixed(2)).toLocaleString('ca-ES');
+ const d=g.loops.map(l=>l.map(([x,y],i)=>(i?'L':'M')+px(x)+' '+py(y)).join(' ')+'Z').join(' ');
+ node('path',{d,fill:'#dce5ef','fill-rule':'evenodd',stroke:'#172b46','stroke-width':2});
+ const X=px(g.W),Y=py(g.H),b=y0+23,t=Y-22;
+ line(x0,y0,x0,b+4,true);line(X,y0,X,b+4,true);line(x0,b,X,b);line(x0-4,b+4,x0+4,b-4);line(X-4,b+4,X+4,b-4);label((x0+X)/2,b+21,'X '+f(g.W)+' mm',el('manualW').disabled?null:el('manualW'));
+ let xx=X+21;line(X,Y,xx+4,Y,true);line(X,y0,xx+4,y0,true);line(xx,Y,xx,y0);line(xx-4,Y+4,xx+4,Y-4);line(xx-4,y0+4,xx+4,y0-4);label(xx+5,(Y+y0)/2,'Y '+f(g.H),el('manualH').disabled?null:el('manualH'),'start');
+ label(300,24,'Z · '+f(g.Z)+' mm',el('manualZ'));if(el('manualShape').value==='round')label(300,47,'R '+f(Number(el('manualR').value))+' mm',el('manualR'));
+ [...el('manualFeatures').children].forEach((row,i)=>{const get=k=>row.querySelector('[data-k="'+k+'"]');let x=Number(get('x').value),y=Number(get('y').value),w=Number(get('w').value),h=get('kind').value==='circle'?w:Number(get('h').value);let cx=px(x),cy=py(y),tx=Math.max(50,Math.min(550,cx+(i%2?34:-34))),ty=Math.max(65,py(y+h/2)-9);line(cx-5,cy,cx+5,cy,true);line(cx,cy-5,cx,cy+5,true);line(cx,cy,tx,ty+3,true);label(tx,ty,(i+1)+' · '+(get('kind').value==='circle'?'Ø':'')+f(w),get('w'));if(get('kind').value!=='circle')label(cx,Math.min(300,py(y-h/2)+16),'H '+f(h),get('h'));let marker=node('circle',{cx,cy,r:8,fill:'#1858a6','fill-opacity':'.22',stroke:'#1858a6',tabindex:'0',role:'button','aria-label':'Editar centre del buit '+(i+1),style:'cursor:pointer'});marker.addEventListener('click',ev=>{ev.stopPropagation();window.openCADDimension(get('x'),'Centre X · buit '+(i+1));});});
+}
 function draft(){generated=null;el('manualConfirm').disabled=true;let mode=el('manualShape').value;el('manualRadiusWrap').hidden=mode!=='round';el('manualPolyWrap').hidden=mode!=='poly';el('manualW').disabled=el('manualH').disabled=mode==='poly';try{let g=geometry();drawPlan(g);el('manualStatus').textContent='Esborrany vàlid · '+(g.loops.length-1)+' buits. Genera el 3D per substituir el model actiu.';el('manualGenerate').disabled=false;}catch(e){el('manualPreview').replaceChildren();el('manualStatus').textContent=e.message;el('manualGenerate').disabled=true;}}
 p.addEventListener('input',ev=>{if(ev.target.id!=='manualReference')draft();});p.addEventListener('change',ev=>{if(ev.target.id!=='manualReference')draft();});
 el('manualAddCircle').onclick=()=>{add('circle');draft();};el('manualAddRect').onclick=()=>{add('rect');draft();};
@@ -1681,6 +1719,27 @@ el('manualExample').onclick=()=>{el('manualShape').value='round';el('manualW').v
 el('manualClear').onclick=()=>{el('manualShape').value='rect';el('manualW').value=80;el('manualH').value=60;el('manualZ').value=20;el('manualFeatures').replaceChildren();draft();};
 el('manualGenerate').onclick=()=>{try{let g=geometry(),m=cadTriangulate(g.loops,g.Z);if(!meshVerified(m))throw Error('La malla no és tancada. Revisa el contorn i els buits.');if(model&&!confirm('Substituir el model actiu pel disseny manual?'))return;resetFresh();cadEditInit(m.cadLoops,g.W,g.H,g.Z,[true,true,true]);cadEditApply();if(!freshGood||!model)throw Error('No s’ha pogut generar el CAD editable.');generated=model;el('manualConfirm').disabled=false;el('manualStatus').textContent='✓ Peça CAD generada. Revisa la vista 2D i 3D i confirma les cotes.';el('realPartMode').click();el('cadDirectOutput').scrollIntoView({behavior:'smooth',block:'start'});}catch(e){el('manualStatus').textContent=e.message;el('manualConfirm').disabled=true;}};
 el('manualConfirm').onclick=()=>{if(!generated||model!==generated||!freshGood||!planValid){el('manualStatus').textContent='El model ha canviat. Revisa el model actiu i confirma les cotes al seu editor.';return;}if(!confirm('Has comprovat el contorn, tots els forats i les dimensions amb el plànol original?'))return;el('confirmPlan').checked=true;el('confirmPlan').dispatchEvent(new Event('change'));el('printMain').click();};
+
+const bar=document.createElement('div');bar.className='manual-toolbar';bar.innerHTML='<button type="button" id="manualPlaceCircle">⊙ Situar forat</button><button type="button" id="manualPlaceRect">□ Situar buit</button><button type="button" id="manualPlaceCancel">Cancel·lar selecció</button>';el('manualPreview').before(bar);
+function mode(v){placeMode=v;el('manualPlaceCircle').classList.toggle('active',v==='circle');el('manualPlaceRect').classList.toggle('active',v==='rect');if(v)el('manualStatus').textContent='Toca o clica el punt on vols situar el centre. Després ajusta les cotes exactes.';}
+el('manualPlaceCircle').onclick=()=>mode('circle');el('manualPlaceRect').onclick=()=>mode('rect');el('manualPlaceCancel').onclick=()=>{mode('');draft();};
+el('manualPreview').addEventListener('click',ev=>{if(!placeMode||!draftView)return;let svg=el('manualPreview'),m=svg.getScreenCTM();if(!m)return;let p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;let q=p.matrixTransform(m.inverse()),{g,sc,x0,y0}=draftView,x=Math.round((q.x-x0)/sc*100)/100,y=Math.round((y0-q.y)/sc*100)/100;if(x<=0||x>=g.W||y<=0||y>=g.H)return;let w=Math.min(10,Math.min(x,g.W-x,y,g.H-y));if(w<.1)return;add(placeMode,x,y,w,w);mode('');draft();});
 draft();
+})();
+</script><script>
+(function dimensionV35(){
+const el=id=>document.getElementById(id);
+const d=document.createElement('div');d.id='dimensionDialog';d.hidden=true;d.innerHTML='<form role="dialog" aria-modal="true" aria-labelledby="dimensionTitle"><h2 id="dimensionTitle">Editar cota</h2><label>Mesura exacta (mm)<input type="text" inputmode="decimal" id="dimensionValue" autocomplete="off"></label><p class="warn" id="dimensionError" role="status"></p><div class="actions"><button type="button" id="dimensionCancel">Cancel·lar</button><button type="submit" class="primary">Aplicar cota</button></div></form>';document.body.append(d);
+let field=null,previous=null;
+function close(){d.hidden=true;let p=previous;field=null;previous=null;if(p?.isConnected)p.focus({preventScroll:true});}
+window.openCADDimension=(input,title)=>{if(!input||input.disabled)return;previous=document.activeElement;field=input;el('dimensionTitle').textContent='Editar · '+title;el('dimensionValue').value=input.value;el('dimensionError').textContent='';d.hidden=false;el('dimensionValue').focus();el('dimensionValue').select();};
+el('dimensionCancel').onclick=close;d.addEventListener('click',e=>{if(e.target===d)close();});d.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+d.querySelector('form').onsubmit=e=>{e.preventDefault();if(!field||!field.isConnected){close();return;}let v=el('dimensionValue').value.trim().replace(',','.'),num=Number(v);if(!v||!Number.isFinite(num)||!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(v)){el('dimensionError').textContent='Introdueix una mesura vàlida.';return;}const before=field.value;field.value=String(num);if(!field.checkValidity()){field.value=before;el('dimensionError').textContent='Mesura fora dels límits o precisió admesa.';return;}let inp=field;close();inp.dispatchEvent(new Event('input',{bubbles:true}));};
+const editor=el('studioEditor');let tools=document.createElement('div');tools.id='cadTouchTools';tools.innerHTML='<button type="button" id="touchAddCircle">＋ Forat</button><button type="button" id="touchAddRect">＋ Buit</button><button type="button" id="touchRemove">− Eliminar buit</button><button type="button" id="touchReview" class="primary">Revisar i imprimir</button><p class="notice">Toca una cota blava per editar-la. Els centres X/Y i les mesures de cada buit també són editables aquí.</p>';el('cadEditFeatures').before(tools);
+function change(kind){if(!cadEditState){el('manualCADOpen').click();return;}let st=cadEditState.current;let copy=JSON.parse(JSON.stringify(st));if(kind==='remove'){if(!st.features.length)return;let val=prompt('Número del buit que vols eliminar (1–'+st.features.length+')',String(st.features.length));if(val===null)return;let i=Number(val)-1;if(!Number.isInteger(i)||i<0||i>=st.features.length)return;copy.features.splice(i,1);}else{let x=copy.W/2,y=copy.H/2,w=Math.min(copy.W,copy.H)/8;copy.features.push({kind,x,y,w,h:w,shape:[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]});let found=false;for(let iy=1;iy<=9&&!found;iy++)for(let ix=1;ix<=9&&!found;ix++){let f=copy.features[copy.features.length-1];f.x=copy.W*ix/10;f.y=copy.H*iy/10;try{validLoops(cadEditLoops(copy));found=true;}catch{}}if(!found){el('cadEditStatus').textContent='No hi ha espai lliure per al nou buit. Ajusta el contorn o els buits.';return;}}
+try{let L=cadEditLoops(copy);validLoops(L);let m=cadTriangulate(L,copy.Z);if(!meshVerified(m))throw Error('Malla no vàlida');clearTimeout(cadEditTimer);++planJob;++ocrEpoch;cadEditState.current=copy;cadEditFields(copy);cadEditApply();}catch(e){el('cadEditStatus').textContent=e.message;}}
+el('touchAddCircle').onclick=()=>change('circle');el('touchAddRect').onclick=()=>change('rect');el('touchRemove').onclick=()=>change('remove');el('touchReview').onclick=()=>{if(!cadEditState||!freshGood||!planValid||!model){el('cadEditStatus').textContent='Completa i comprova les cotes abans de continuar.';return;}if(!confirm('Has revisat totes les dimensions, el contorn i els buits?'))return;el('confirmPlan').checked=true;el('confirmPlan').dispatchEvent(new Event('change'));el('printMain').click();};
+const svg=el('cadEditSVG');const obs=new MutationObserver(()=>{for(let a of svg.querySelectorAll('.edit-dim'))a.style.touchAction='manipulation';});obs.observe(svg,{childList:true});
+for(let a of document.querySelectorAll('input[type=number]'))a.setAttribute('inputmode','decimal');
 })();
 </script></body></html>
