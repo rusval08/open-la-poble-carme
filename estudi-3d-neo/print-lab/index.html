@@ -1,0 +1,873 @@
+<!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102842"><title>3D Electrònica Igualada · Print Lab</title><style>*{box-sizing:border-box}html{color-scheme:light}body{margin:0;background:#e9edf3;color:#13263e;font:14px system-ui,-apple-system,sans-serif}main{max-width:1700px;margin:auto;padding:16px 16px 36px}header{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#102842;color:#fff;padding:17px 20px;margin-bottom:12px;border-radius:8px}h1{font-size:clamp(20px,3vw,30px);margin:0;letter-spacing:-.04em}header small{color:#b4d2ec}h2{font-size:16px;margin:0 0 12px;color:#183e64}h3{font-size:13px;margin:12px 0 8px}p{line-height:1.45;margin:8px 0}button,input,select,textarea{font:inherit}button{background:#e5edf7;border:1px solid #b2c6de;padding:11px 12px;border-radius:5px;color:#173b60;cursor:pointer;min-height:44px;font-weight:600}button.primary{background:#075ec9;color:white;border-color:#075ec9}button:disabled{opacity:.42;cursor:not-allowed}input[type=number],input[type=password],select,textarea{background:white;color:#19354f;border:1px solid #aebfd2;border-radius:4px;padding:9px;width:100%;min-width:0;font-size:16px}label{font-size:12px;font-weight:600;display:block;color:#334d67}label input,label select{margin-top:5px}input[type=checkbox]{accent-color:#0868d9}.panel{background:#fff;border:1px solid #bfccdb;border-radius:7px;padding:12px;min-width:0;box-shadow:0 2px 6px #1534510c}.panel h2{border-bottom:1px solid #d5e0eb;padding-bottom:9px}.actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.workspace{display:grid;grid-template-columns:1fr 1.3fr minmax(240px,.8fr);gap:10px;margin:10px 0}.bottom{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stage{height:clamp(280px,35vw,550px);background:#f1f5f8;position:relative;display:grid;place-items:center;overflow:hidden;border:1px solid #becbda;border-radius:4px}.stage canvas{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;touch-action:none}.metal{background:#60768a}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.params{display:grid;grid-template-columns:1fr 1fr;gap:6px}.notice{font-size:12px;color:#526c82;overflow-wrap:anywhere}.status{background:#eaf3ff;border-left:3px solid #1b71d3;padding:10px;color:#284f7a;min-height:40px}.tabs{display:flex;gap:6px;margin:8px 0;overflow:auto}.tabs button{white-space:nowrap;min-height:36px;font-size:12px;padding:7px}.tabs button.active{background:#174d80;color:white}.chip{display:inline-block;background:#edf3fb;padding:5px 8px;border:1px solid #c5d5e6;border-radius:4px;margin:3px;font-size:12px}.hole{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:5px;align-items:end;border-bottom:1px solid #d4dfeb;padding:6px 0}.hole button{padding:7px;min-height:36px}textarea{font:12px ui-monospace,monospace;min-height:70px;resize:vertical}.scroll{max-height:210px;overflow:auto}details{margin-top:10px;border-top:1px solid #d6e0e9;padding-top:10px}summary{cursor:pointer;font-weight:650}#modelCanvas{cursor:grab}#sourceCanvas{cursor:crosshair}#layerCanvas{width:100%;display:block;background:#e7edf5}.range{display:flex;align-items:center;gap:7px}.range input{flex:1;min-width:0}nav{display:flex;gap:8px;flex-wrap:wrap}nav a{color:white;text-decoration:none;padding:7px;border:1px solid #5b7a99;border-radius:4px;font-size:12px}.checks{font-size:12px;line-height:1.9}.warning{color:#944a16}.tag{font-size:11px;border:1px solid #6f96ba;padding:5px 8px;white-space:nowrap}[hidden]{display:none!important}@media(max-width:1100px){.workspace{grid-template-columns:1fr 1fr}.workspace aside{grid-column:1/-1}}@media(max-width:670px){main{padding:8px 8px 26px}header{padding:12px;flex-wrap:wrap}.workspace,.bottom{grid-template-columns:1fr}.workspace aside{grid-column:auto}.stage{height:clamp(270px,83vw,440px)}.actions button{flex:1}.fields{gap:5px}.hole{grid-template-columns:repeat(3,1fr) auto}nav{gap:4px}}</style></head><body><main>
+<header><div><h1>3D Electrònica Igualada</h1><small>PRINT LAB · Plànol, CAD i impressió</small></div><nav><a href="#plans">Plànol</a><a href="#cad">Model</a><a href="#print">Impressió</a></nav><span class="tag">NOVA APP · 1.0</span></header>
+<section class="panel"><div class="actions"><button id="import" class="primary">Importar plànol</button><button id="add" disabled>Afegir vista de la peça</button><button id="reset">Nou projecte</button><button id="demo">Exemple de prova</button><input id="files" type="file" accept="image/*,.pdf,application/pdf" multiple hidden></div><p id="status" class="status" role="status" aria-live="polite">Importa un plànol d'una peça.</p><div id="views" class="tabs"></div></section>
+<div class="workspace"><section class="panel" id="plans"><h2>01 · Plànol i detecció</h2><div class="stage"><canvas id="sourceCanvas" width="640" height="480"></canvas></div><div class="actions" style="margin-top:8px"><button id="detect" disabled>Detectar contorn</button><button id="crop" disabled>Seleccionar vista</button><button id="full" disabled>Full complet</button><button id="trace" disabled>Traçar perímetre</button><button id="finish" disabled>Tancar traçat</button><button id="undo" disabled>Desfer punt</button></div><p id="sourceInfo" class="notice">El contorn detectat és una proposta, no una cota real.</p><details open><summary>Lectura de cotes OCR</summary><button id="ocr" disabled>Reconèixer mesures</button><div class="scroll notice" id="readings">Pendent de plànol.</div></details><details><summary>Interpretació IA multivista</summary><p class="notice">Envia les vistes de la mateixa peça al servidor CAD privat. Requereix clau API configurada al servidor i codi CAD. No admet totes les operacions industrials.</p><label><input id="consent" type="checkbox"> Autoritzo l'enviament dels plànols</label><label>Codi CAD<input id="token" type="password" autocomplete="off"></label><div class="actions"><button id="health">Comprovar servei</button><button id="ai" disabled>Llegir amb IA</button></div><p class="notice" id="aiInfo"></p></details></section>
+<section class="panel" id="cad"><h2>02 · Peça 3D · Acer setinat</h2><div class="stage metal"><canvas id="modelCanvas" width="640" height="480"></canvas></div><div class="actions" style="margin-top:8px"><button id="iso">Isomètrica</button><button id="top">Planta</button><button id="front">Alçat</button><button id="side">Perfil</button><button id="plus">＋</button><button id="minus">−</button></div><p class="notice" id="modelInfo">Pendent de model.</p><p class="notice">Acabat metàl·lic només visual; la impressora utilitza filament.</p><h3>Validació de fabricació</h3><div id="checks" class="checks">Encara no hi ha geometria.</div><label><input id="review" type="checkbox" disabled> He comprovat totes les cotes, contorns, forats i operacions amb el plànol.</label></section>
+<aside class="panel"><h2>03 · Editor CAD</h2><label>Tipus de peça<select id="type"><option value="flat">Placa · extrusió de gruix constant</option><option value="revolution">Brida / boixa de revolució</option></select></label><div id="flatFields"><h3>Dimensions reals (mm)</h3><div class="fields"><label>X<input id="X" type="number" min=".1" max="220" step=".01"></label><label>Y<input id="Y" type="number" min=".1" max="215" step=".01"></label><label>Z<input id="Z" type="number" min=".1" max="245" step=".01"></label></div><h3>Contorn exterior</h3><p class="notice">Vèrtexs normalitzats X,Y (0–1). Edita o traça sobre el plànol.</p><textarea id="outline" aria-label="Contorn exterior" placeholder="0,0&#10;1,0&#10;1,1&#10;0,1"></textarea><h3>Forats passants (mm)</h3><div class="scroll" id="holes"></div><button id="hole">Afegir forat circular</button><p class="notice" id="polyInfo"></p></div><div id="revFields" hidden><h3>Cotes de revolució (mm)</h3><div class="params" id="revParams"></div></div><button id="build" class="primary" style="width:100%;margin-top:12px">Construir peça 3D</button><p class="notice" id="geometryInfo">No s'inventen mides absents.</p><details><summary>Evidències de les cotes</summary><div id="evidence" class="scroll notice">Pendent de lectura.</div></details></aside></div>
+<div class="bottom" id="print"><section class="panel"><h2>04 · Preparar impressió · K2 SE</h2><p class="notice">Perfil oficial 0,4 mm · capa estàndard 0,20 mm · volum 220 × 215 × 245 mm.</p><div class="fields"><label>Filament<select id="material"><option>PLA</option><option>PETG</option></select></label><label>Suports<select id="support"><option value="0">No</option><option value="1">Sí</option></select></label><label>Perfil<select disabled><option>Estàndard</option></select></label></div><p class="notice">Temperatures, velocitats, farciment i adherència: segons el perfil oficial. Per canviar-los, obre l'STL a Creality Print.</p><div class="actions"><button id="stl" disabled>Exportar STL</button><button id="obj" disabled>Exportar OBJ</button><button id="slice" class="primary" disabled>Laminar G-code</button></div><p id="printInfo" class="notice">Cal validar la peça.</p><label id="gReviewWrap" hidden><input id="gReview" type="checkbox"> He revisat el G-code i el perfil de la impressora.</label><button id="gSave" disabled>Desar G-code per al pendrive</button></section><section class="panel"><h2>05 · Trajectòries d'impressió</h2><canvas id="layerCanvas" width="600" height="330"></canvas><div class="range"><button id="prev" disabled>‹</button><input type="range" id="layers" min="0" max="0" value="0" disabled aria-label="Capes"><button id="next" disabled>›</button></div><p class="notice" id="layerInfo">Previsualització de les trajectòries reals del G-code.</p></section></div></main><script>
+const cadEarcut=(function(){const module={exports:{}};
+'use strict';
+
+module.exports = earcut;
+module.exports.default = earcut;
+
+function earcut(data, holeIndices, dim) {
+
+    dim = dim || 2;
+
+    var hasHoles = holeIndices && holeIndices.length,
+        outerLen = hasHoles ? holeIndices[0] * dim : data.length,
+        outerNode = linkedList(data, 0, outerLen, dim, true),
+        triangles = [];
+
+    if (!outerNode || outerNode.next === outerNode.prev) return triangles;
+
+    var minX, minY, maxX, maxY, x, y, invSize;
+
+    if (hasHoles) outerNode = eliminateHoles(data, holeIndices, outerNode, dim);
+
+    // if the shape is not too simple, we'll use z-order curve hash later; calculate polygon bbox
+    if (data.length > 80 * dim) {
+        minX = maxX = data[0];
+        minY = maxY = data[1];
+
+        for (var i = dim; i < outerLen; i += dim) {
+            x = data[i];
+            y = data[i + 1];
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+        }
+
+        // minX, minY and invSize are later used to transform coords into integers for z-order calculation
+        invSize = Math.max(maxX - minX, maxY - minY);
+        invSize = invSize !== 0 ? 32767 / invSize : 0;
+    }
+
+    earcutLinked(outerNode, triangles, dim, minX, minY, invSize, 0);
+
+    return triangles;
+}
+
+// create a circular doubly linked list from polygon points in the specified winding order
+function linkedList(data, start, end, dim, clockwise) {
+    var i, last;
+
+    if (clockwise === (signedArea(data, start, end, dim) > 0)) {
+        for (i = start; i < end; i += dim) last = insertNode(i, data[i], data[i + 1], last);
+    } else {
+        for (i = end - dim; i >= start; i -= dim) last = insertNode(i, data[i], data[i + 1], last);
+    }
+
+    if (last && equals(last, last.next)) {
+        removeNode(last);
+        last = last.next;
+    }
+
+    return last;
+}
+
+// eliminate colinear or duplicate points
+function filterPoints(start, end) {
+    if (!start) return start;
+    if (!end) end = start;
+
+    var p = start,
+        again;
+    do {
+        again = false;
+
+        if (!p.steiner && (equals(p, p.next) || area(p.prev, p, p.next) === 0)) {
+            removeNode(p);
+            p = end = p.prev;
+            if (p === p.next) break;
+            again = true;
+
+        } else {
+            p = p.next;
+        }
+    } while (again || p !== end);
+
+    return end;
+}
+
+// main ear slicing loop which triangulates a polygon (given as a linked list)
+function earcutLinked(ear, triangles, dim, minX, minY, invSize, pass) {
+    if (!ear) return;
+
+    // interlink polygon nodes in z-order
+    if (!pass && invSize) indexCurve(ear, minX, minY, invSize);
+
+    var stop = ear,
+        prev, next;
+
+    // iterate through ears, slicing them one by one
+    while (ear.prev !== ear.next) {
+        prev = ear.prev;
+        next = ear.next;
+
+        if (invSize ? isEarHashed(ear, minX, minY, invSize) : isEar(ear)) {
+            // cut off the triangle
+            triangles.push(prev.i / dim | 0);
+            triangles.push(ear.i / dim | 0);
+            triangles.push(next.i / dim | 0);
+
+            removeNode(ear);
+
+            // skipping the next vertex leads to less sliver triangles
+            ear = next.next;
+            stop = next.next;
+
+            continue;
+        }
+
+        ear = next;
+
+        // if we looped through the whole remaining polygon and can't find any more ears
+        if (ear === stop) {
+            // try filtering points and slicing again
+            if (!pass) {
+                earcutLinked(filterPoints(ear), triangles, dim, minX, minY, invSize, 1);
+
+            // if this didn't work, try curing all small self-intersections locally
+            } else if (pass === 1) {
+                ear = cureLocalIntersections(filterPoints(ear), triangles, dim);
+                earcutLinked(ear, triangles, dim, minX, minY, invSize, 2);
+
+            // as a last resort, try splitting the remaining polygon into two
+            } else if (pass === 2) {
+                splitEarcut(ear, triangles, dim, minX, minY, invSize);
+            }
+
+            break;
+        }
+    }
+}
+
+// check whether a polygon node forms a valid ear with adjacent nodes
+function isEar(ear) {
+    var a = ear.prev,
+        b = ear,
+        c = ear.next;
+
+    if (area(a, b, c) >= 0) return false; // reflex, can't be an ear
+
+    // now make sure we don't have other points inside the potential ear
+    var ax = a.x, bx = b.x, cx = c.x, ay = a.y, by = b.y, cy = c.y;
+
+    // triangle bbox; min & max are calculated like this for speed
+    var x0 = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx),
+        y0 = ay < by ? (ay < cy ? ay : cy) : (by < cy ? by : cy),
+        x1 = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx),
+        y1 = ay > by ? (ay > cy ? ay : cy) : (by > cy ? by : cy);
+
+    var p = c.next;
+    while (p !== a) {
+        if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 &&
+            pointInTriangle(ax, ay, bx, by, cx, cy, p.x, p.y) &&
+            area(p.prev, p, p.next) >= 0) return false;
+        p = p.next;
+    }
+
+    return true;
+}
+
+function isEarHashed(ear, minX, minY, invSize) {
+    var a = ear.prev,
+        b = ear,
+        c = ear.next;
+
+    if (area(a, b, c) >= 0) return false; // reflex, can't be an ear
+
+    var ax = a.x, bx = b.x, cx = c.x, ay = a.y, by = b.y, cy = c.y;
+
+    // triangle bbox; min & max are calculated like this for speed
+    var x0 = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx),
+        y0 = ay < by ? (ay < cy ? ay : cy) : (by < cy ? by : cy),
+        x1 = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx),
+        y1 = ay > by ? (ay > cy ? ay : cy) : (by > cy ? by : cy);
+
+    // z-order range for the current triangle bbox;
+    var minZ = zOrder(x0, y0, minX, minY, invSize),
+        maxZ = zOrder(x1, y1, minX, minY, invSize);
+
+    var p = ear.prevZ,
+        n = ear.nextZ;
+
+    // look for points inside the triangle in both directions
+    while (p && p.z >= minZ && n && n.z <= maxZ) {
+        if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && p !== a && p !== c &&
+            pointInTriangle(ax, ay, bx, by, cx, cy, p.x, p.y) && area(p.prev, p, p.next) >= 0) return false;
+        p = p.prevZ;
+
+        if (n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1 && n !== a && n !== c &&
+            pointInTriangle(ax, ay, bx, by, cx, cy, n.x, n.y) && area(n.prev, n, n.next) >= 0) return false;
+        n = n.nextZ;
+    }
+
+    // look for remaining points in decreasing z-order
+    while (p && p.z >= minZ) {
+        if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && p !== a && p !== c &&
+            pointInTriangle(ax, ay, bx, by, cx, cy, p.x, p.y) && area(p.prev, p, p.next) >= 0) return false;
+        p = p.prevZ;
+    }
+
+    // look for remaining points in increasing z-order
+    while (n && n.z <= maxZ) {
+        if (n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1 && n !== a && n !== c &&
+            pointInTriangle(ax, ay, bx, by, cx, cy, n.x, n.y) && area(n.prev, n, n.next) >= 0) return false;
+        n = n.nextZ;
+    }
+
+    return true;
+}
+
+// go through all polygon nodes and cure small local self-intersections
+function cureLocalIntersections(start, triangles, dim) {
+    var p = start;
+    do {
+        var a = p.prev,
+            b = p.next.next;
+
+        if (!equals(a, b) && intersects(a, p, p.next, b) && locallyInside(a, b) && locallyInside(b, a)) {
+
+            triangles.push(a.i / dim | 0);
+            triangles.push(p.i / dim | 0);
+            triangles.push(b.i / dim | 0);
+
+            // remove two nodes involved
+            removeNode(p);
+            removeNode(p.next);
+
+            p = start = b;
+        }
+        p = p.next;
+    } while (p !== start);
+
+    return filterPoints(p);
+}
+
+// try splitting polygon into two and triangulate them independently
+function splitEarcut(start, triangles, dim, minX, minY, invSize) {
+    // look for a valid diagonal that divides the polygon into two
+    var a = start;
+    do {
+        var b = a.next.next;
+        while (b !== a.prev) {
+            if (a.i !== b.i && isValidDiagonal(a, b)) {
+                // split the polygon in two by the diagonal
+                var c = splitPolygon(a, b);
+
+                // filter colinear points around the cuts
+                a = filterPoints(a, a.next);
+                c = filterPoints(c, c.next);
+
+                // run earcut on each half
+                earcutLinked(a, triangles, dim, minX, minY, invSize, 0);
+                earcutLinked(c, triangles, dim, minX, minY, invSize, 0);
+                return;
+            }
+            b = b.next;
+        }
+        a = a.next;
+    } while (a !== start);
+}
+
+// link every hole into the outer loop, producing a single-ring polygon without holes
+function eliminateHoles(data, holeIndices, outerNode, dim) {
+    var queue = [],
+        i, len, start, end, list;
+
+    for (i = 0, len = holeIndices.length; i < len; i++) {
+        start = holeIndices[i] * dim;
+        end = i < len - 1 ? holeIndices[i + 1] * dim : data.length;
+        list = linkedList(data, start, end, dim, false);
+        if (list === list.next) list.steiner = true;
+        queue.push(getLeftmost(list));
+    }
+
+    queue.sort(compareX);
+
+    // process holes from left to right
+    for (i = 0; i < queue.length; i++) {
+        outerNode = eliminateHole(queue[i], outerNode);
+    }
+
+    return outerNode;
+}
+
+function compareX(a, b) {
+    return a.x - b.x;
+}
+
+// find a bridge between vertices that connects hole with an outer ring and and link it
+function eliminateHole(hole, outerNode) {
+    var bridge = findHoleBridge(hole, outerNode);
+    if (!bridge) {
+        return outerNode;
+    }
+
+    var bridgeReverse = splitPolygon(bridge, hole);
+
+    // filter collinear points around the cuts
+    filterPoints(bridgeReverse, bridgeReverse.next);
+    return filterPoints(bridge, bridge.next);
+}
+
+// David Eberly's algorithm for finding a bridge between hole and outer polygon
+function findHoleBridge(hole, outerNode) {
+    var p = outerNode,
+        hx = hole.x,
+        hy = hole.y,
+        qx = -Infinity,
+        m;
+
+    // find a segment intersected by a ray from the hole's leftmost point to the left;
+    // segment's endpoint with lesser x will be potential connection point
+    do {
+        if (hy <= p.y && hy >= p.next.y && p.next.y !== p.y) {
+            var x = p.x + (hy - p.y) * (p.next.x - p.x) / (p.next.y - p.y);
+            if (x <= hx && x > qx) {
+                qx = x;
+                m = p.x < p.next.x ? p : p.next;
+                if (x === hx) return m; // hole touches outer segment; pick leftmost endpoint
+            }
+        }
+        p = p.next;
+    } while (p !== outerNode);
+
+    if (!m) return null;
+
+    // look for points inside the triangle of hole point, segment intersection and endpoint;
+    // if there are no points found, we have a valid connection;
+    // otherwise choose the point of the minimum angle with the ray as connection point
+
+    var stop = m,
+        mx = m.x,
+        my = m.y,
+        tanMin = Infinity,
+        tan;
+
+    p = m;
+
+    do {
+        if (hx >= p.x && p.x >= mx && hx !== p.x &&
+                pointInTriangle(hy < my ? hx : qx, hy, mx, my, hy < my ? qx : hx, hy, p.x, p.y)) {
+
+            tan = Math.abs(hy - p.y) / (hx - p.x); // tangential
+
+            if (locallyInside(p, hole) &&
+                (tan < tanMin || (tan === tanMin && (p.x > m.x || (p.x === m.x && sectorContainsSector(m, p)))))) {
+                m = p;
+                tanMin = tan;
+            }
+        }
+
+        p = p.next;
+    } while (p !== stop);
+
+    return m;
+}
+
+// whether sector in vertex m contains sector in vertex p in the same coordinates
+function sectorContainsSector(m, p) {
+    return area(m.prev, m, p.prev) < 0 && area(p.next, m, m.next) < 0;
+}
+
+// interlink polygon nodes in z-order
+function indexCurve(start, minX, minY, invSize) {
+    var p = start;
+    do {
+        if (p.z === 0) p.z = zOrder(p.x, p.y, minX, minY, invSize);
+        p.prevZ = p.prev;
+        p.nextZ = p.next;
+        p = p.next;
+    } while (p !== start);
+
+    p.prevZ.nextZ = null;
+    p.prevZ = null;
+
+    sortLinked(p);
+}
+
+// Simon Tatham's linked list merge sort algorithm
+// http://www.chiark.greenend.org.uk/~sgtatham/algorithms/listsort.html
+function sortLinked(list) {
+    var i, p, q, e, tail, numMerges, pSize, qSize,
+        inSize = 1;
+
+    do {
+        p = list;
+        list = null;
+        tail = null;
+        numMerges = 0;
+
+        while (p) {
+            numMerges++;
+            q = p;
+            pSize = 0;
+            for (i = 0; i < inSize; i++) {
+                pSize++;
+                q = q.nextZ;
+                if (!q) break;
+            }
+            qSize = inSize;
+
+            while (pSize > 0 || (qSize > 0 && q)) {
+
+                if (pSize !== 0 && (qSize === 0 || !q || p.z <= q.z)) {
+                    e = p;
+                    p = p.nextZ;
+                    pSize--;
+                } else {
+                    e = q;
+                    q = q.nextZ;
+                    qSize--;
+                }
+
+                if (tail) tail.nextZ = e;
+                else list = e;
+
+                e.prevZ = tail;
+                tail = e;
+            }
+
+            p = q;
+        }
+
+        tail.nextZ = null;
+        inSize *= 2;
+
+    } while (numMerges > 1);
+
+    return list;
+}
+
+// z-order of a point given coords and inverse of the longer side of data bbox
+function zOrder(x, y, minX, minY, invSize) {
+    // coords are transformed into non-negative 15-bit integer range
+    x = (x - minX) * invSize | 0;
+    y = (y - minY) * invSize | 0;
+
+    x = (x | (x << 8)) & 0x00FF00FF;
+    x = (x | (x << 4)) & 0x0F0F0F0F;
+    x = (x | (x << 2)) & 0x33333333;
+    x = (x | (x << 1)) & 0x55555555;
+
+    y = (y | (y << 8)) & 0x00FF00FF;
+    y = (y | (y << 4)) & 0x0F0F0F0F;
+    y = (y | (y << 2)) & 0x33333333;
+    y = (y | (y << 1)) & 0x55555555;
+
+    return x | (y << 1);
+}
+
+// find the leftmost node of a polygon ring
+function getLeftmost(start) {
+    var p = start,
+        leftmost = start;
+    do {
+        if (p.x < leftmost.x || (p.x === leftmost.x && p.y < leftmost.y)) leftmost = p;
+        p = p.next;
+    } while (p !== start);
+
+    return leftmost;
+}
+
+// check if a point lies within a convex triangle
+function pointInTriangle(ax, ay, bx, by, cx, cy, px, py) {
+    return (cx - px) * (ay - py) >= (ax - px) * (cy - py) &&
+           (ax - px) * (by - py) >= (bx - px) * (ay - py) &&
+           (bx - px) * (cy - py) >= (cx - px) * (by - py);
+}
+
+// check if a diagonal between two polygon nodes is valid (lies in polygon interior)
+function isValidDiagonal(a, b) {
+    return a.next.i !== b.i && a.prev.i !== b.i && !intersectsPolygon(a, b) && // dones't intersect other edges
+           (locallyInside(a, b) && locallyInside(b, a) && middleInside(a, b) && // locally visible
+            (area(a.prev, a, b.prev) || area(a, b.prev, b)) || // does not create opposite-facing sectors
+            equals(a, b) && area(a.prev, a, a.next) > 0 && area(b.prev, b, b.next) > 0); // special zero-length case
+}
+
+// signed area of a triangle
+function area(p, q, r) {
+    return (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y);
+}
+
+// check if two points are equal
+function equals(p1, p2) {
+    return p1.x === p2.x && p1.y === p2.y;
+}
+
+// check if two segments intersect
+function intersects(p1, q1, p2, q2) {
+    var o1 = sign(area(p1, q1, p2));
+    var o2 = sign(area(p1, q1, q2));
+    var o3 = sign(area(p2, q2, p1));
+    var o4 = sign(area(p2, q2, q1));
+
+    if (o1 !== o2 && o3 !== o4) return true; // general case
+
+    if (o1 === 0 && onSegment(p1, p2, q1)) return true; // p1, q1 and p2 are collinear and p2 lies on p1q1
+    if (o2 === 0 && onSegment(p1, q2, q1)) return true; // p1, q1 and q2 are collinear and q2 lies on p1q1
+    if (o3 === 0 && onSegment(p2, p1, q2)) return true; // p2, q2 and p1 are collinear and p1 lies on p2q2
+    if (o4 === 0 && onSegment(p2, q1, q2)) return true; // p2, q2 and q1 are collinear and q1 lies on p2q2
+
+    return false;
+}
+
+// for collinear points p, q, r, check if point q lies on segment pr
+function onSegment(p, q, r) {
+    return q.x <= Math.max(p.x, r.x) && q.x >= Math.min(p.x, r.x) && q.y <= Math.max(p.y, r.y) && q.y >= Math.min(p.y, r.y);
+}
+
+function sign(num) {
+    return num > 0 ? 1 : num < 0 ? -1 : 0;
+}
+
+// check if a polygon diagonal intersects any polygon segments
+function intersectsPolygon(a, b) {
+    var p = a;
+    do {
+        if (p.i !== a.i && p.next.i !== a.i && p.i !== b.i && p.next.i !== b.i &&
+                intersects(p, p.next, a, b)) return true;
+        p = p.next;
+    } while (p !== a);
+
+    return false;
+}
+
+// check if a polygon diagonal is locally inside the polygon
+function locallyInside(a, b) {
+    return area(a.prev, a, a.next) < 0 ?
+        area(a, b, a.next) >= 0 && area(a, a.prev, b) >= 0 :
+        area(a, b, a.prev) < 0 || area(a, a.next, b) < 0;
+}
+
+// check if the middle point of a polygon diagonal is inside the polygon
+function middleInside(a, b) {
+    var p = a,
+        inside = false,
+        px = (a.x + b.x) / 2,
+        py = (a.y + b.y) / 2;
+    do {
+        if (((p.y > py) !== (p.next.y > py)) && p.next.y !== p.y &&
+                (px < (p.next.x - p.x) * (py - p.y) / (p.next.y - p.y) + p.x))
+            inside = !inside;
+        p = p.next;
+    } while (p !== a);
+
+    return inside;
+}
+
+// link two polygon vertices with a bridge; if the vertices belong to the same ring, it splits polygon into two;
+// if one belongs to the outer ring and another to a hole, it merges it into a single ring
+function splitPolygon(a, b) {
+    var a2 = new Node(a.i, a.x, a.y),
+        b2 = new Node(b.i, b.x, b.y),
+        an = a.next,
+        bp = b.prev;
+
+    a.next = b;
+    b.prev = a;
+
+    a2.next = an;
+    an.prev = a2;
+
+    b2.next = a2;
+    a2.prev = b2;
+
+    bp.next = b2;
+    b2.prev = bp;
+
+    return b2;
+}
+
+// create a node and optionally link it with previous one (in a circular doubly linked list)
+function insertNode(i, x, y, last) {
+    var p = new Node(i, x, y);
+
+    if (!last) {
+        p.prev = p;
+        p.next = p;
+
+    } else {
+        p.next = last.next;
+        p.prev = last;
+        last.next.prev = p;
+        last.next = p;
+    }
+    return p;
+}
+
+function removeNode(p) {
+    p.next.prev = p.prev;
+    p.prev.next = p.next;
+
+    if (p.prevZ) p.prevZ.nextZ = p.nextZ;
+    if (p.nextZ) p.nextZ.prevZ = p.prevZ;
+}
+
+function Node(i, x, y) {
+    // vertex index in coordinates array
+    this.i = i;
+
+    // vertex coordinates
+    this.x = x;
+    this.y = y;
+
+    // previous and next vertex nodes in a polygon ring
+    this.prev = null;
+    this.next = null;
+
+    // z-order curve value
+    this.z = 0;
+
+    // previous and next nodes in z-order
+    this.prevZ = null;
+    this.nextZ = null;
+
+    // indicates whether this is a steiner point
+    this.steiner = false;
+}
+
+// return a percentage difference between the polygon area and its triangulation area;
+// used to verify correctness of triangulation
+earcut.deviation = function (data, holeIndices, dim, triangles) {
+    var hasHoles = holeIndices && holeIndices.length;
+    var outerLen = hasHoles ? holeIndices[0] * dim : data.length;
+
+    var polygonArea = Math.abs(signedArea(data, 0, outerLen, dim));
+    if (hasHoles) {
+        for (var i = 0, len = holeIndices.length; i < len; i++) {
+            var start = holeIndices[i] * dim;
+            var end = i < len - 1 ? holeIndices[i + 1] * dim : data.length;
+            polygonArea -= Math.abs(signedArea(data, start, end, dim));
+        }
+    }
+
+    var trianglesArea = 0;
+    for (i = 0; i < triangles.length; i += 3) {
+        var a = triangles[i] * dim;
+        var b = triangles[i + 1] * dim;
+        var c = triangles[i + 2] * dim;
+        trianglesArea += Math.abs(
+            (data[a] - data[c]) * (data[b + 1] - data[a + 1]) -
+            (data[a] - data[b]) * (data[c + 1] - data[a + 1]));
+    }
+
+    return polygonArea === 0 && trianglesArea === 0 ? 0 :
+        Math.abs((trianglesArea - polygonArea) / polygonArea);
+};
+
+function signedArea(data, start, end, dim) {
+    var sum = 0;
+    for (var i = start, j = end - dim; i < end; i += dim) {
+        sum += (data[j] - data[i]) * (data[i + 1] + data[j + 1]);
+        j = i;
+    }
+    return sum;
+}
+
+// turn a polygon in a multi-dimensional array form (e.g. as in GeoJSON) into a form Earcut accepts
+earcut.flatten = function (data) {
+    var dim = data[0][0].length,
+        result = {vertices: [], holes: [], dimensions: dim},
+        holeIndex = 0;
+
+    for (var i = 0; i < data.length; i++) {
+        for (var j = 0; j < data[i].length; j++) {
+            for (var d = 0; d < dim; d++) result.vertices.push(data[i][j][d]);
+        }
+        if (i > 0) {
+            holeIndex += data[i - 1].length;
+            result.holes.push(holeIndex);
+        }
+    }
+    return result;
+};
+
+return module.exports;})();
+function cadTriangulate(loops,z){
+ const area=L=>L.reduce((s,p,i)=>{let q=L[(i+1)%L.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2;
+ const clean=(L,i)=>{let a=L.map(p=>p.map(x=>Math.round(x*1e5)/1e5)).filter((p,k,A)=>{let q=A[(k+A.length-1)%A.length];return p[0]!==q[0]||p[1]!==q[1]});let change=true;while(change&&a.length>3){change=false;a=a.filter((p,k,A)=>{let q=A[(k+A.length-1)%A.length],r=A[(k+1)%A.length];if(Math.abs((p[0]-q[0])*(r[1]-p[1])-(p[1]-q[1])*(r[0]-p[0]))<1e-10){change=true;return false;}return true;});}if(a.length<3)throw Error('Contorn insuficient');if((area(a)>0)!==(i===0))a.reverse();return a;};
+ let L=loops.map(clean),p=L.flat(),n=p.length,idx=[],off=0;for(let i=0;i<L.length;i++){if(i)idx.push(off);off+=L[i].length;}let flat=p.flat(),tri=cadEarcut(flat,idx,2);if(!tri.length||cadEarcut.deviation(flat,idx,2,tri)>.00001)throw Error('Triangulació incompleta');
+ let top=[];for(let i=0;i<tri.length;i+=3){let t=tri.slice(i,i+3);if(area(t.map(k=>p[k]))<0)[t[1],t[2]]=[t[2],t[1]];let boundary=[];for(let k=0;k<3;k++){let a=t[k],b=t[(k+1)%3],A=p[a],B=p[b],dx=B[0]-A[0],dy=B[1]-A[1],l=dx*dx+dy*dy;boundary.push(a);let mid=[];for(let j=0;j<n;j++){if(j===a||j===b)continue;let Q=p[j],u=((Q[0]-A[0])*dx+(Q[1]-A[1])*dy)/l;if(u>1e-7&&u<1-1e-7&&Math.abs((Q[0]-A[0])*dy-(Q[1]-A[1])*dx)<1e-8)mid.push([u,j]);}mid.sort((a,b)=>a[0]-b[0]);boundary.push(...mid.map(q=>q[1]));}if(boundary.length===3)top.push(t);else{let c=p.length;p.push([t.reduce((s,k)=>s+p[k][0],0)/3,t.reduce((s,k)=>s+p[k][1],0)/3]);for(let k=0;k<boundary.length;k++)top.push([c,boundary[k],boundary[(k+1)%boundary.length]]);}}
+ let N=p.length,v=p.map(a=>[...a,0]).concat(p.map(a=>[...a,z])),f=[];for(let [a,b,c] of top)f.push([a,c,b],[a+N,b+N,c+N]);off=0;for(let l of L){for(let i=0;i<l.length;i++){let a=off+i,b=off+(i+1)%l.length;f.push([a,b,b+N],[a,b+N,a+N]);}off+=l.length;}return{v,f,cadLoops:L};
+}
+function validLoops(loops){
+ const inside=(p,L)=>{let hit=false;for(let i=0,j=L.length-1;i<L.length;j=i++){let a=L[i],b=L[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
+ const cross=(a,b,c,d)=>{let o=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);return o(a,b,c)*o(a,b,d)<-1e-12&&o(c,d,a)*o(c,d,b)<-1e-12;};
+ function intersect(A,B,same){for(let i=0;i<A.length;i++)for(let j=0;j<B.length;j++){if(same&&(i===j||(i+1)%A.length===j||(j+1)%A.length===i))continue;if(cross(A[i],A[(i+1)%A.length],B[j],B[(j+1)%B.length]))return true;}return false;}
+ for(let L of loops){if(L.length<3||intersect(L,L,true))throw Error("Contorn creuat o irregular. Retalla la foto o ajusta el contrast.");}
+ for(let i=1;i<loops.length;i++){let L=loops[i];if(!L.every(p=>inside(p,loops[0]))||intersect(L,loops[0],false))throw Error("Un buit toca el contorn exterior.");for(let j=1;j<i;j++)if(intersect(L,loops[j],false)||L.some(p=>inside(p,loops[j]))||loops[j].some(p=>inside(p,L)))throw Error("Hi ha buits superposats.");}
+}
+function normal(a,b,c){let u=b.map((x,i)=>x-a[i]),v=c.map((x,i)=>x-a[i]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n);return l?n.map(x=>x/l):[0,0,0];}
+function topology(m){let ids=new Map(),edges=new Map(),deg=0,idx=m.v.map(p=>{let k=p.map(x=>Math.round(x*1e5)).join(',');if(!ids.has(k))ids.set(k,ids.size);return ids.get(k)});for(let f of m.f){let [a,b,c]=f.map(i=>idx[i]);if(a===b||b===c||c===a||Math.hypot(...normal(...f.map(i=>m.v[i])))===0)deg++;for(let [x,y] of [[a,b],[b,c],[c,a]]){let k=Math.min(x,y)+','+Math.max(x,y),r=edges.get(k)||[0,0];r[0]++;r[1]+=x<y?1:-1;edges.set(k,r);}}let bad=0,orientation=0;for(let [n,d] of edges.values()){if(n!==2)bad++;else if(d!==0)orientation++;}return{bad,orientation,deg};}
+function signedVolume(m){let v=0;for(let f of m.f){let [a,b,c]=f.map(i=>m.v[i]);v+=(a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6;}return v;}
+function bounds(v){let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(const p of v)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k]);}return{lo,hi,d:hi.map((x,k)=>x-lo[k])};}
+function proComponents(mask,w,h,target){let n=w*h,seen=new Uint8Array(n),q=new Int32Array(n),out=[];for(let i=0;i<n;i++){if(seen[i]||mask[i]!==target)continue;let a=0,b=1,x0=w,y0=h,x1=-1,y1=-1,border=false;q[0]=i;seen[i]=1;while(a<b){let p=q[a++],x=p%w,y=(p/w)|0;x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);if(x===0||y===0||x===w-1||y===h-1)border=true;for(let z of [x?p-1:-1,x<w-1?p+1:-1,y?p-w:-1,y<h-1?p+w:-1])if(z>=0&&!seen[z]&&mask[z]===target){seen[z]=1;q[b++]=z;}}if(!border&&b>=12)out.push({pixels:Array.from(q.subarray(0,b)),x0,x1,y0,y1});}return out;}
+function proClose(mask,w,h,r){function pass(a,d,axis){let b=new Uint8Array(a.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=d?0:1;for(let j=-r;j<=r;j++){let xx=x+(axis?j:0),yy=y+(axis?0:j),p=xx>=0&&xx<w&&yy>=0&&yy<h?a[yy*w+xx]:0;if(d?p:!p){v=d?1:0;break;}}b[y*w+x]=v;}return b;}return pass(pass(pass(pass(mask,1,1),1,0),0,1),0,0);}
+function proTrace(mask,w,h){const next=new Map(),add=(a,b)=>{if(!next.has(a))next.set(a,[]);next.get(a).push(b);},id=(x,y)=>y*(w+1)+x,filled=(x,y)=>x>=0&&x<w&&y>=0&&y<h&&mask[y*w+x];for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(filled(x,y)){if(!filled(x,y-1))add(id(x,y),id(x+1,y));if(!filled(x+1,y))add(id(x+1,y),id(x+1,y+1));if(!filled(x,y+1))add(id(x+1,y+1),id(x,y+1));if(!filled(x-1,y))add(id(x,y+1),id(x,y));}let loops=[];while(next.size){let first=next.keys().next().value,p=first,l=[];for(let k=0;k<4*w*h;k++){l.push([p%(w+1),p/(w+1)|0]);let arr=next.get(p);if(!arr?.length)break;let n=arr.pop();if(!arr.length)next.delete(p);p=n;if(p===first){if(l.length>=4)loops.push(l);break;}}}if(!loops.length)throw Error('No hi ha contorn vectoritzable.');return loops.sort((a,b)=>b.length-a.length)[0];}
+function proSimplify(loop,tol){function dist(p,a,b){let dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t);}function dp(a){if(a.length<=2)return a;let max=0,k=0;for(let i=1;i<a.length-1;i++){let d=dist(a[i],a[0],a[a.length-1]);if(d>max){max=d;k=i;}}return max>tol?dp(a.slice(0,k+1)).slice(0,-1).concat(dp(a.slice(k))):[a[0],a[a.length-1]];}let mid=loop.reduce((j,p,i)=>Math.hypot(p[0]-loop[0][0],p[1]-loop[0][1])>Math.hypot(loop[j][0]-loop[0][0],loop[j][1]-loop[0][1])?i:j,0);return dp(loop.slice(0,mid+1)).slice(0,-1).concat(dp(loop.slice(mid).concat([loop[0]])).slice(0,-1));}
+function meshVerified(m){if(!m||!m.f.length)return false;let c=topology(m);return !c.bad&&!c.orientation&&!c.deg&&signedVolume(m)>0;}
+function flangeMesh(p){
+ const {D,d,H,T,bore,N,bolt,pcd,angle,ch}=p;
+ if(![D,d,H,T,bore,N,bolt,pcd,angle,ch].every(Number.isFinite)||D<=0||d<=0||d>D||T<=0||H<T||bore<0||bore>=d||!Number.isInteger(N)||N<0||N>32||ch<0)throw Error('Revisa els diàmetres, alçades i el nombre de forats.');
+ if(D>215||H>245)throw Error('La peça supera el volum útil de la K2 SE.');
+ if(ch>0&&(ch*2>=T||ch>=H-T&&H>T||ch>=(d-bore)/2||ch>=D/2))throw Error('Xamfrà massa gran.');
+ const circle=(r,x=0,y=0,n=128)=>Array.from({length:n},(_,i)=>[Math.round((x+r*Math.cos(i*2*Math.PI/n))*1e5)/1e5,Math.round((y+r*Math.sin(i*2*Math.PI/n))*1e5)/1e5]);
+ let outer=circle(D/2),inner=bore?circle(bore/2):null,hub=circle(d/2),holes=[];
+ if(N){if(bolt<=0||pcd<=0||pcd/2+bolt/2>=D/2-ch||pcd/2-bolt/2<=Math.max(H>T?d/2:0,bore/2)||N>1&&pcd*Math.sin(Math.PI/N)<=bolt)throw Error('Els forats de fixació toquen el contorn, el ressalt o un altre forat.');
+ for(let i=0;i<N;i++){let a=(angle+i*360/N)*Math.PI/180;holes.push(circle(bolt/2,pcd/2*Math.cos(a),pcd/2*Math.sin(a),64));}}
+ let v=[],f=[];const area=L=>L.reduce((s,p,i)=>{let q=L[(i+1)%L.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2,orient=(L,c)=>((area(L)>0)===c?L:[...L].reverse());
+ function cap(L,z,up){let m=cadTriangulate(L,1);for(let t of m.f){if(!t.every(i=>m.v[i][2]===1))continue;let off=v.length;for(let i of t)v.push([m.v[i][0],m.v[i][1],z]);f.push(up?[off,off+1,off+2]:[off,off+2,off+1]);}}
+ function wall(A,B,z0,z1,ccw){if(z1-z0<1e-8)return;A=orient(A,ccw);B=orient(B,ccw);for(let i=0;i<A.length;i++){let j=(i+1)%A.length,off=v.length;v.push([...A[i],z0],[...A[j],z0],[...B[j],z1],[...B[i],z1]);f.push([off,off+1,off+2],[off,off+2,off+3]);}}
+ let bottom=ch?circle(D/2-ch):outer,topBase=bottom,topHub=ch&&H>T?circle(d/2-ch):hub;
+ if(H>T&&d/2>=D/2-ch)throw Error('El ressalt ha de deixar una cara de suport a la brida.');
+ validLoops([bottom,...(inner?[inner]:[]),...holes]);cap([bottom,...(inner?[inner]:[]),...holes],0,false);
+ if(ch){wall(bottom,outer,0,ch,true);wall(outer,outer,ch,T-ch,true);wall(outer,topBase,T-ch,T,true);}else wall(outer,outer,0,T,true);
+ for(let L of holes)wall(L,L,0,T,false);
+ if(inner)wall(inner,inner,0,H,false);
+ if(H>T){validLoops([topBase,hub,...holes]);cap([topBase,hub,...holes],T,true);wall(hub,hub,T,H-ch,true);if(ch)wall(hub,topHub,H-ch,H,true);cap([topHub,...(inner?[inner]:[])],H,true);}else cap([topBase,...(inner?[inner]:[]),...holes],T,true);
+ let m={v,f};if(!meshVerified(m))throw Error('No s’ha pogut tancar la geometria. Revisa les cotes.');return m;
+}
+function singleSolid(m){
+  if(!m?.f?.length)return false;let parent=m.f.map((_,i)=>i),edges=new Map();
+  const root=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+  const key=i=>m.v[i].map(x=>Math.round(x*1e5)).join(',');
+  for(let i=0;i<m.f.length;i++){let f=m.f[i].map(key);for(let j=0;j<3;j++){let a=f[j],b=f[(j+1)%3],k=a<b?a+'|'+b:b+'|'+a;if(edges.has(k)){let x=root(i),y=root(edges.get(k));parent[x]=y;}else edges.set(k,i);}}
+  let base=root(0);return parent.every((_,i)=>root(i)===base);
+ }
+function detectSinglePart(rgba,w,h,threshold){
+  const n=w*h,raw=new Uint8Array(n),rows=new Uint32Array(h),cols=new Uint32Array(w);
+  const limit=Math.min(235,Math.max(100,threshold+10));
+  for(let i=0;i<n;i++){let R=rgba[i*4],G=rgba[i*4+1],B=rgba[i*4+2],x=i%w,y=i/w|0;if(B-R<30&&.299*R+.587*G+.114*B<limit){raw[i]=1;rows[y]++;cols[x]++;}}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if((rows[y]>.94*w&&(y<.08*h||y>.92*h))||(cols[x]>.94*h&&(x<.08*w||x>.92*w)))raw[y*w+x]=0;
+  let ink=proClose(raw,w,h,1),components=proComponents(ink,w,h,1).filter(p=>{let W=p.x1-p.x0+1,H=p.y1-p.y0+1;return W>=Math.max(12,w*.035)&&H>=Math.max(12,h*.035)&&W<w*.96&&H<h*.96;}).sort((a,b)=>(b.x1-b.x0)*(b.y1-b.y0)-(a.x1-a.x0)*(a.y1-a.y0)).slice(0,18);
+  let choices=[];
+  for(let p of components){let x0=Math.max(0,p.x0-2),y0=Math.max(0,p.y0-2),W=Math.min(w,p.x1+3)-x0,H=Math.min(h,p.y1+3)-y0,local=new Uint8Array(W*H);
+   for(let i of p.pixels)local[((i/w|0)-y0)*W+i%w-x0]=1;
+   let closed=proComponents(local,W,H,0),area=closed.reduce((a,q)=>a+q.pixels.length,0);if(area<Math.max(80,w*h*.0015)||area/(W*H)<.13||area<p.pixels.length*.38)continue;
+   let fill=new Uint8Array(W*H);for(let q of closed)for(let i of q.pixels)fill[i]=1;
+   // Include internal dividing strokes, not protruding dimension lines.
+   fill=proClose(fill,W,H,Math.max(1,Math.min(3,Math.round(Math.max(W,H)/260))));
+   let xx0=W,yy0=H,xx1=-1,yy1=-1;for(let i=0;i<fill.length;i++)if(fill[i]){let x=i%W,y=i/W|0;xx0=Math.min(xx0,x);xx1=Math.max(xx1,x);yy0=Math.min(yy0,y);yy1=Math.max(yy1,y);}
+   if(xx1<=xx0||yy1<=yy0)continue;
+   choices.push({fill,W,H,x0,y0,area,x1:xx1+x0,y1:yy1+y0,left:xx0+x0,top:yy0+y0});
+  }
+  choices.sort((a,b)=>b.area-a.area);let q=choices[0];if(!q)throw Error('No hi ha un contorn exterior tancat. Retalla una única vista de la peça o millora la nitidesa.');
+  const contains=(a,b)=>b.left>=a.left-3&&b.top>=a.top-3&&b.x1<=a.x1+3&&b.y1<=a.y1+3;
+  if(choices.some(b=>b!==q&&b.area>q.area*.24&&!contains(q,b)&&!contains(b,q)))throw Error('Hi ha més d’un contorn principal. Retalla només una vista de la mateixa peça o utilitza la IA per al full complet.');
+  let solid=new Uint8Array(n);for(let i=0;i<q.fill.length;i++)if(q.fill[i])solid[(q.y0+(i/q.W|0))*w+q.x0+i%q.W]=1;
+  let x0=q.left,y0=q.top,x1=q.x1,y1=q.y1,W=x1-x0+1,H=y1-y0+1,candidates=[];
+  for(let p of proComponents(ink,w,h,0)){
+   let a=p.x1-p.x0+1,b=p.y1-p.y0+1,area=p.pixels.length,ratio=a/b,fill=area/(a*b),cx=(p.x0+p.x1+1)/2,cy=(p.y0+p.y1+1)/2;
+   if(a<5||b<5||a>W*.94||b>H*.94||p.x0<=x0+2||p.x1>=x1-2||p.y0<=y0+2||p.y1>=y1-2)continue;
+   if(!solid[Math.floor(cy)*w+Math.floor(cx)])continue;
+   const circle=ratio>.78&&ratio<1.28&&fill>.62&&fill<.88,rect=fill>.87&&a>=8&&b>=8;if(!circle&&!rect)continue;
+   let occupied=0,total=0;for(let y=p.y0+1;y<p.y1;y++)for(let x=p.x0+1;x<p.x1;x++){if(((x+.5-cx)/(a*.33))**2+((y+.5-cy)/(b*.33))**2>1)continue;occupied+=ink[y*w+x];total++;}
+   let clean=occupied/Math.max(1,total)<.035;
+   candidates.push({x:cx,y:cy,a,b,x0:p.x0,y0:p.y0,x1:p.x1+1,y1:p.y1+1,kind:circle?'circle':'rect',auto:circle&&clean,pixels:null});
+  }
+  return {raw,solid,x0,y0,x1,y1,candidates:candidates.slice(0,40)};
+ }
+function parsePlanDimensions(txt){
+ const normalized=String(txt).replace(/(\d),(\d)/g,'$1.$2');
+ const labels={planWidth:'(?:amplada|ancho|width|\\bX\\b)',planHeight:'(?:al[cç]ada|altura|height|fond[aà]ria|\\bY\\b)',planThickness:'(?:gruix|espesor|thickness|\\bZ\\b)',proDiameter:'(?:di[aà]metre|di[aá]metro|diameter|[Øø⌀])'};
+ const dims={};for(const [id,label] of Object.entries(labels)){let re=new RegExp(label+'\\s*(?:[:=]\\s*)?(\\d+(?:\\.\\d+)?)\\s*(?:mm)?','gi'),values=[...normalized.matchAll(re)].map(m=>Number(m[1]));let max=id==='proDiameter'?30:id==='planWidth'?220:id==='planHeight'?215:245;if(values.length&&values.every(v=>v===values[0])&&values[0]>=.1&&values[0]<=max)dims[id]=values[0];}
+ const values=[...new Set((normalized.match(/\d+(?:\.\d+)?/g)||[]).map(Number).filter(v=>v>=.1&&v<=245))];return {dims,values};
+}
+function prepareSurface(m){
+ const faceNormals=m.f.map(f=>normal(...f.map(i=>m.v[i]))),groups=new Map(),keys=m.v.map(p=>p.map(x=>Math.round(x*1e5)).join(','));
+ m.f.forEach((f,i)=>f.forEach(j=>{let k=keys[j];if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i);}));
+ const smooth=m.f.map((f,i)=>f.map(j=>{let n=faceNormals[i],sum=[0,0,0];for(let q of groups.get(keys[j])){let v=faceNormals[q];if(n.reduce((a,x,k)=>a+x*v[k],0)>=.94)for(let k=0;k<3;k++)sum[k]+=v[k];}let len=Math.hypot(...sum);return len?sum.map(x=>x/len):n;}));
+ return {m,b:bounds(m.v),smooth};
+}
+// Depth-buffered triangle rasterization: compare actual depth at every pixel.
+// No triangle outlines, painter sorting, or geometry modifications.
+function rasterSurface(w,h,points,faces,colors,pixels){
+ const depth=new Float32Array(w*h);depth.fill(-Infinity);
+ for(let i=0;i<faces.length;i++){let [a,b,c]=faces[i].map(j=>points[j]),den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(den)<1e-8)continue;let x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1]))),C=colors[i],du=(b[1]-c[1])/den,dv=(c[1]-a[1])/den;
+ for(let y=y0;y<=y1;y++){let u=((b[1]-c[1])*(x0+.5-c[0])+(c[0]-b[0])*(y+.5-c[1]))/den,v=((c[1]-a[1])*(x0+.5-c[0])+(a[0]-c[0])*(y+.5-c[1]))/den;for(let x=x0;x<=x1;x++,u+=du,v+=dv){let t=1-u-v;if(Math.min(u,v,t)<-1e-7)continue;let z=u*a[2]+v*b[2]+t*c[2],p=y*w+x;if(z<depth[p])continue;depth[p]=z;let q=p*4;for(let k=0;k<3;k++)pixels[q+k]=u*C[0][k]+v*C[1][k]+t*C[2][k];pixels[q+3]=255;}}}
+ return depth;
+}
+function steelLight(n){
+ const [x,y,z]=n,front=Math.max(0,z),rx=2*z*x,ry=2*z*y,rz=2*z*z-1;
+ // Simulated large rectangular studio lights reflected by satin steel.
+ const soft=Math.exp(-(((ry+.38)/.43)**2)-(((rx+.48)/.80)**2)),strip=Math.exp(-(((ry-.12)/.12)**2))*(.30+.70*Math.max(0,rx)),top=Math.max(0,-y*.75+z*.48-x*.35),edge=(1-front)**3;
+ let l=Math.min(250,35+65*top+90*soft+53*strip+29*Math.max(0,rz)+35*edge);
+ return [l*.91,l*.97,Math.min(255,l*1.07+8)];
+}
+function drawModel(){
+ let c=$('modelCanvas'),ratio=Math.min(devicePixelRatio||1,2),cw=Math.max(1,c.clientWidth),ch=Math.max(1,c.clientHeight),fit=Math.min(ratio,1000/Math.max(cw,ch)),w=Math.max(320,Math.round(cw*fit)),h=Math.max(240,Math.round(ch*fit));c.width=w;c.height=h;let x=c.getContext('2d');let bg=x.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#8798aa');bg.addColorStop(.55,'#5b7186');bg.addColorStop(1,'#34485c');x.fillStyle=bg;x.fillRect(0,0,w,h);
+ if(!model){x.fillStyle='#b2c7dc';x.textAlign='center';x.font=Math.max(13,Math.round(w*.026))+'px system-ui';x.fillText(detected?'Pendent de cotes reals':'Esperant la peça 3D',w/2,h/2);return;}
+ if(surfaceCache?.m!==model)surfaceCache=prepareSurface(model);let {b,smooth}=surfaceCache,cs=Math.cos(angle),sn=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt),rot=([a,b,z])=>{let u=a*cs-b*sn,t=a*sn+b*cs;return[u,-(t*ct-z*st),t*st+z*ct];};
+ let v=model.v.map(p=>rot(p.map((q,i)=>q-(b.lo[i]+b.hi[i])/2))),size=v.reduce((r,p)=>[Math.min(r[0],p[0]),Math.max(r[1],p[0]),Math.min(r[2],p[1]),Math.max(r[3],p[1])],[Infinity,-Infinity,Infinity,-Infinity]),X=size[1]-size[0],Y=size[3]-size[2],k=Math.min(w*.75/Math.max(X,1),h*.67/Math.max(Y,1))*scale,points=v.map(p=>[w*.5+p[0]*k,h*.48+p[1]*k,p[2]]);
+ let sh=x.createRadialGradient(w*.5,h*.82,0,w*.5,h*.82,w*.32);sh.addColorStop(0,'#0009');sh.addColorStop(1,'#0000');x.save();x.translate(w*.5,h*.82);x.scale(1,.24);x.translate(-w*.5,-h*.82);x.fillStyle=sh;x.fillRect(w*.1,h*.45,w*.8,h*.74);x.restore();
+ let image=x.getImageData(0,0,w,h),colors=smooth.map(f=>f.map(n=>steelLight(rot(n))));rasterSurface(w,h,points,model.f,colors,image.data);x.putImageData(image,0,0);
+ x.font='11px system-ui';x.fillStyle='#9cb6cf';x.textAlign='left';x.fillText('ACER SATINAT · VISTA 3D',12,h-13);
+}
+function parseToolpaths(text){
+ let x=0,y=0,z=0,e=0,absolute=true,absE=true,by=new Map(),count=0,truncated=false;
+ for(let raw of text.split(/\r?\n/)){
+  let line=raw.split(';',1)[0].trim(),cmd=line.match(/^([GM]\d+)\b/i);if(!cmd)continue;let c=cmd[1].toUpperCase(),v={};for(let m of line.matchAll(/([XYZE])\s*(-?\d+(?:\.\d+)?)/gi))v[m[1].toUpperCase()]=Number(m[2]);
+  if(c==='G90'){absolute=true;continue;}if(c==='G91'){absolute=false;continue;}if(c==='M82'){absE=true;continue;}if(c==='M83'){absE=false;continue;}if(c==='G92'){if(v.X!==undefined)x=v.X;if(v.Y!==undefined)y=v.Y;if(v.Z!==undefined)z=v.Z;if(v.E!==undefined)e=v.E;continue;}if(c!=='G0'&&c!=='G1')continue;
+  let nx=v.X===undefined?x:absolute?v.X:x+v.X,ny=v.Y===undefined?y:absolute?v.Y:y+v.Y,nz=v.Z===undefined?z:absolute?v.Z:z+v.Z,ne=v.E===undefined?e:absE?v.E:e+v.E;
+  if(ne>e+1e-6&&nz>0&&nz<=245&&Math.abs(nz-z)<.001&&(nx!==x||ny!==y)&&[x,y,nx,ny].every(Number.isFinite)){
+   if(count<180000){let key=Number(nz.toFixed(3));if(!by.has(key))by.set(key,[]);by.get(key).push([x,y,nx,ny]);count++;}else truncated=true;
+  }x=nx;y=ny;z=nz;e=ne;
+ }return{layers:[...by.entries()].sort((a,b)=>a[0]-b[0]),truncated};
+}
+
+
+const $=id=>document.getElementById(id),status=t=>$('status').textContent=t;
+let session=0,busy=false,rows=[],selected=0,adding=false,region=null,mode='',points=[],detected=null,model=null,blocked=false,approved=false,gcode=null,surfaceCache=null,angle=-.65,tilt=.72,scale=1,worker=null,ocrLib=null,kind='flat',name='peca',holes=[],polygons=[],slicedLayers=[],truncated=false;
+const revKeys=[['D','Ø exterior'],['d','Ø ressalt'],['H','Alçada total'],['T','Gruix base'],['bore','Ø pas axial (0 si no n’hi ha)'],['N','Nombre de forats'],['bolt','Ø fixacions'],['pcd','Ø cercle fixacions'],['angle','Angle inicial (°)'],['ch','Xamfrà (0 si absent)']];
+function canvasOf(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function current(){return rows[selected]||null;}
+function dims(){return ['X','Y','Z'].map(k=>$(k).value===''?NaN:Number($(k).value));}
+function goodDims(d){return d.every((v,i)=>Number.isFinite(v)&&v>=.1&&v<=[220,215,245][i]);}
+function valid(m){return !!m&&meshVerified(m)&&singleSolid(m)&&goodDims(bounds(m.v).d);}
+function circle(x,y,d){return Array.from({length:128},(_,i)=>[x+d/2*Math.cos(i*Math.PI/64),y+d/2*Math.sin(i*Math.PI/64)]);}
+function sync(){let ok=!!model&&!blocked&&!busy&&approved&&$('review').checked,has=!!current();
+ for(let id of ['add','detect','crop','full','trace','ocr','ai'])$(id).disabled=busy||!has;
+ $('finish').disabled=busy||mode!=='trace'||points.length<3;$('undo').disabled=busy||!points.length;$('build').disabled=busy;$('type').disabled=busy;$('review').disabled=busy||!model||blocked;$('stl').disabled=$('obj').disabled=$('slice').disabled=!ok;$('gSave').disabled=!ok||!gcode||!$('gReview').checked;$('material').disabled=$('support').disabled=busy;
+ $('checks').textContent=model?'Malla tancada · una sola peça · dins del volum útil. '+(blocked?'Operacions pendents.':approved?'Revisió confirmada.':'Comprova la fidelitat al plànol.'):'Pendent de geometria vàlida.';
+}
+function clearLayers(){slicedLayers=[];truncated=false;$('layers').value=0;$('layers').max=0;$('layers').disabled=$('prev').disabled=$('next').disabled=true;$('layerInfo').textContent='Pendent de laminació.';drawLayers();}
+function invalidate(drop=true){approved=false;$('review').checked=false;gcode=null;$('gReviewWrap').hidden=true;$('gReview').checked=false;$('printInfo').textContent='Cal validar la peça.';clearLayers();if(drop){model=null;surfaceCache=null;drawModel();$('modelInfo').textContent='Pendent de model.';}sync();}
+function renderViews(){let wrap=$('views');wrap.replaceChildren();rows.forEach((r,i)=>{let b=document.createElement('button');b.textContent=r.name;b.className=i===selected?'active':'';b.onclick=()=>{if(busy)return;selected=i;region=null;points=[];mode='';drawSource();renderViews();sync();};wrap.append(b);});}
+function reset(){session++;if(worker){try{worker.terminate()}catch{}worker=null;}busy=false;rows=[];selected=0;adding=false;region=null;mode='';points=[];detected=null;holes=[];polygons=[];blocked=false;kind='flat';name='peca';$('type').value='flat';$('consent').checked=false;for(let k of ['X','Y','Z',...revKeys.map(x=>'rev'+x[0])])$(k).value='';$('outline').value='';$('readings').textContent='Pendent de plànol.';$('evidence').textContent='Pendent de lectura.';$('aiInfo').textContent='';$('geometryInfo').textContent='No s’inventen mides absents.';typeUI();holeUI();renderViews();invalidate();drawSource();status('Importa un plànol d’una peça.');}
+function typeUI(){$('flatFields').hidden=kind!=='flat';$('revFields').hidden=kind!=='revolution';}
+function drawSource(){let c=$('sourceCanvas'),r=current(),x=c.getContext('2d');if(!r){c.width=640;c.height=480;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#526c82';x.font='16px system-ui';x.textAlign='center';x.fillText('Importa el plànol',320,240);return;}c.width=r.canvas.width;c.height=r.canvas.height;x.drawImage(r.canvas,0,0);let stroke=(p,closed,color)=>{if(!p.length)return;x.strokeStyle=color;x.lineWidth=Math.max(2,c.width/600);x.beginPath();p.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));if(closed)x.closePath();x.stroke();};if(region){x.strokeStyle='#0874d6';x.lineWidth=Math.max(2,c.width/600);x.strokeRect(region.x,region.y,region.w,region.h);}if(detected?.row===r){stroke(detected.points,true,'#0074e8');for(let h of detected.markers||[]){x.strokeStyle='#dd2587';x.beginPath();x.ellipse(h.x,h.y,h.a/2,h.b/2,0,0,Math.PI*2);x.stroke();}}stroke(points,false,'#ea8500');for(let [a,b] of points){x.fillStyle='#ea8500';x.fillRect(a-3,b-3,6,6);}}
+function outlineFromPixels(p){if(p.length<3)throw Error('Contorn insuficient.');let xs=p.map(a=>a[0]),ys=p.map(a=>a[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);if(x1<=x0||y1<=y0)throw Error('Contorn sense superfície.');let L=p.map(([x,y])=>[(x-x0)/(x1-x0),(y1-y)/(y1-y0)]);return{L,x0,y0,x1,y1};}
+function writeOutline(L){$('outline').value=L.map(p=>p.map(v=>Number(v.toFixed(7))).join(',')).join('\n');}
+function readOutline(){let L=$('outline').value.trim().split(/\n+/).map(l=>l.trim().split(/[,;\s]+/).map(Number));if(L.length<3||L.length>1024||L.some(p=>p.length!==2||p.some(x=>!Number.isFinite(x)||x<0||x>1)))throw Error('Contorn normalitzat incorrecte.');let b=bounds(L.map(p=>[...p,0]));if(Math.abs(b.d[0]-1)>1e-5||Math.abs(b.d[1]-1)>1e-5||Math.abs(b.lo[0])>1e-5||Math.abs(b.lo[1])>1e-5)throw Error('El contorn ha de cobrir X i Y de 0 a 1.');return L;}
+function holeUI(){let w=$('holes');w.replaceChildren();holes.forEach((h,i)=>{let box=document.createElement('div');box.className='hole';for(let [k,label] of [['x','Centre X'],['y','Centre Y'],['d','Ø']]){let l=document.createElement('label'),inp=document.createElement('input');l.textContent=label;inp.type='number';inp.step='.01';inp.min=k==='d'?'.1':'0';inp.value=Number.isFinite(h[k])?Number(h[k].toFixed(4)):'';inp.oninput=()=>{h[k]=inp.value===''?null:Number(inp.value);invalidate();};l.append(inp);box.append(l);}let b=document.createElement('button');b.textContent='×';b.setAttribute('aria-label','Eliminar forat '+(i+1));b.onclick=()=>{holes.splice(i,1);holeUI();invalidate();};box.append(b);w.append(box);});$('polyInfo').textContent=polygons.length?polygons.length+' buits poligonals interpretats per IA. Revisa’ls al model.':'';}
+function detectLocal(){let r=current();if(!r)return;kind='flat';$('type').value=kind;typeUI();invalidate();let reg=region||{x:0,y:0,w:r.canvas.width,h:r.canvas.height},k=Math.min(1,900/Math.max(reg.w,reg.h)),c=canvasOf(Math.max(8,Math.round(reg.w*k)),Math.max(8,Math.round(reg.h*k))),cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(r.canvas,reg.x,reg.y,reg.w,reg.h,0,0,c.width,c.height);let d,err;for(let t of [150,180,210,230]){try{d=detectSinglePart(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height,t);break;}catch(e){err=e;if(/més d’un contorn/.test(e.message))break;}}if(!d){detected=null;holes=[];polygons=[];$('outline').value='';holeUI();drawSource();status(err?.message||'Contorn no fiable.');return false;}let raw=proTrace(d.solid,c.width,c.height),p=proSimplify(raw,Math.max(1.2,Math.max(c.width,c.height)*.002)).map(([x,y])=>[reg.x+x*reg.w/c.width,reg.y+y*reg.h/c.height]),q=outlineFromPixels(p);writeOutline(q.L);let markers=d.candidates.filter(x=>x.kind==='circle'&&x.auto).map(h=>({x:reg.x+h.x*reg.w/c.width,y:reg.y+h.y*reg.h/c.height,a:h.a*reg.w/c.width,b:h.b*reg.h/c.height}));detected={row:r,points:p,markers};holes=markers.map(h=>({x:null,y:null,d:null,hint:[(h.x-q.x0)/(q.x1-q.x0),(q.y1-h.y)/(q.y1-q.y0)]}));polygons=[];holeUI();drawSource();$('sourceInfo').textContent=markers.length+' forats candidats. Introdueix les cotes reals de cada centre i diàmetre; no es dedueixen dels píxels.';status('Contorn vectoritzat. Completa les cotes reals i verifica totes les vistes.');return true;}
+function build(){invalidate();try{let m;if(kind==='revolution'){let p=Object.fromEntries(revKeys.map(([k])=>[k,$('rev'+k).value===''?NaN:Number($('rev'+k).value)]));m=flangeMesh(p);}else{let d=dims();if(!goodDims(d))throw Error('Introdueix les tres cotes reals X, Y i Z.');let [W,H,Z]=d,L=[readOutline().map(([x,y])=>[x*W,y*H])];for(let h of holes){if(![h.x,h.y,h.d].every(Number.isFinite)||h.d<=0)throw Error('Falten cotes reals d’un forat.');L.push(circle(h.x,h.y,h.d));}for(let p of polygons)L.push(p.map(([x,y])=>[x*W,y*H]));validLoops(L);m=cadTriangulate(L,Z);}if(!valid(m))throw Error('Malla no vàlida o peça fora del volum K2 SE.');model=m;surfaceCache=null;drawModel();$('modelInfo').textContent=bounds(m.v).d.map(x=>Number(x.toFixed(3))).join(' × ')+' mm · '+(Math.abs(signedVolume(m))/1000).toFixed(2)+' cm³';$('geometryInfo').textContent='Model construït. Compara la geometria amb el plànol.';status('Peça 3D generada. Revisa-la abans d’exportar.');sync();return true;}catch(e){$('geometryInfo').textContent=e.message;status(e.message);sync();return false;}}
+function imageCanvas(img){let k=Math.min(1,2800/Math.max(img.naturalWidth,img.naturalHeight)),c=canvasOf(Math.max(1,Math.round(img.naturalWidth*k)),Math.max(1,Math.round(img.naturalHeight*k)));let x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c;}
+async function decode(f){if(f.size>20e6)throw Error('Fitxer massa gran (20 MB).');if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){let lib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';let doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;try{if(doc.numPages>6)throw Error('Importa fins a 6 pàgines de la mateixa peça.');let a=[];for(let i=1;i<=doc.numPages;i++){let p=await doc.getPage(i),v=p.getViewport({scale:1}),vp=p.getViewport({scale:Math.min(4,2800/Math.max(v.width,v.height))}),c=canvasOf(Math.ceil(vp.width),Math.ceil(vp.height));await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;let t=await p.getTextContent();a.push({canvas:c,text:t.items.map(x=>x.str||'').join(' '),name:f.name+' · '+i});}return a;}finally{await doc.destroy();}}let url=URL.createObjectURL(f);try{let img=new Image();img.src=url;await img.decode();return[{canvas:imageCanvas(img),name:f.name,text:''}];}finally{URL.revokeObjectURL(url);}}
+async function ingest(files,append){if(!files.length)return;if(!append)reset();let id=session;busy=true;invalidate();sync();status('Carregant vistes…');try{let a=[];for(let f of files){a.push(...await decode(f));if(id!==session)return;if(rows.length+a.length>6)throw Error('Màxim sis vistes de la mateixa peça.');}rows.push(...a);if(!append)name=files[0].name.replace(/\.[^.]+$/,'');selected=append?rows.length-a.length:0;region=null;points=[];mode='';renderViews();drawSource();if(!append)detectLocal();else status('Vista afegida. Utilitza IA multivista o compara manualment les cotes.');}catch(e){if(id===session)status(e.message);}finally{if(id===session){busy=false;sync();}}if(id===session&&rows.length&&!append)ocr();}
+function loadOCR(){if(window.Tesseract)return Promise.resolve(window.Tesseract);if(!ocrLib)ocrLib=new Promise((res,rej)=>{let s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>res(window.Tesseract);s.onerror=()=>rej(Error('OCR no disponible'));document.head.append(s);}).catch(e=>{ocrLib=null;throw e;});return ocrLib;}
+function showOCR(){let wrap=$('readings');wrap.replaceChildren();for(let r of rows){let p=parsePlanDimensions(r.text||''),line=document.createElement('div');line.textContent=r.name;wrap.append(line);for(let v of p.values.slice(0,100)){let b=document.createElement('span');b.className='chip';b.textContent=v.toLocaleString('ca-ES');wrap.append(b);}if(!p.values.length)wrap.append(' · Cap valor llegit.');}let p=document.createElement('p');p.textContent='Són valors candidats, no cotes assignades automàticament.';wrap.append(p);}
+async function ocr(){if(busy||!rows.length)return;let id=session,w=null,expired=false,deadline=Date.now()+65000;busy=true;sync();let active=()=>id===session&&!expired;async function bound(p){let t;try{return await Promise.race([p,new Promise((_,rej)=>{t=setTimeout(()=>{expired=true;rej(Error('Temps de lectura esgotat'));},Math.max(1,deadline-Date.now()));})]);}finally{clearTimeout(t);}}
+ try{showOCR();let lib=await bound(loadOCR());if(!active())return;let pending=lib.createWorker('eng',1,{logger:()=>{}});pending.then(x=>{if(!active())x.terminate().catch(()=>{});}).catch(()=>{});w=await bound(pending);if(!active())return;worker=w;await bound(w.setParameters({tessedit_pageseg_mode:'11'}));for(let r of rows){if(!active())return;status('Llegint cotes de '+r.name+'…');let z=await bound(w.recognize(r.canvas));if(!active())return;r.text=(r.text||'')+'\n'+z.data.text;showOCR();}if(active()&&Date.now()+10000<deadline){let r=current(),c=canvasOf(r.canvas.height,r.canvas.width),x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(r.canvas,0,0);let z=await bound(w.recognize(c));if(active()){r.text+='\n'+z.data.text;showOCR();}}if(active())status('Lectura OCR acabada. Compara els valors amb les línies de cota.');}catch(e){if(id===session){showOCR();status('Lectura parcial: '+e.message);}}finally{if(w)try{await Promise.race([w.terminate(),new Promise(r=>setTimeout(r,1000))]);}catch{}if(worker===w)worker=null;if(id===session){busy=false;sync();}}}
+const api='https://estudi-3d-neo-ia.onrender.com';
+$('health').onclick=async()=>{try{let r=await fetch(api+'/health',{signal:AbortSignal.timeout(25000)}),j=await r.json();$('aiInfo').textContent=j.ready?'Servidor configurat. Cal el codi CAD.':'Falta activar clau API i codi CAD al servidor.';}catch(e){$('aiInfo').textContent='Servei no accessible.';}};
+async function ai(){if(busy||!rows.length)return;if(!$('consent').checked||!$('token').value.trim()){$('aiInfo').textContent='Cal consentiment i codi CAD.';return;}let id=session;busy=true;invalidate();sync();try{status('Interpretant totes les vistes de la peça…');let images=rows.map(r=>r.canvas.toDataURL('image/jpeg',.88));if(JSON.stringify(images).length>4.6e6)images=rows.map(r=>r.canvas.toDataURL('image/jpeg',.65));if(JSON.stringify(images).length>4.6e6)throw Error('Les imatges ocupen massa espai.');let res=await fetch(api+'/interpret',{method:'POST',headers:{'Content-Type':'application/json','X-CAD-Token':$('token').value.trim()},body:JSON.stringify({images}),signal:AbortSignal.timeout(110000)}),j=await res.json();if(id!==session)return;if(!res.ok)throw Error(j.error||'Error del servei');let e=$('evidence');e.replaceChildren();for(let v of j.dimensionEvidence||[]){let p=document.createElement('p');p.textContent=v.view+' · '+v.feature+' · '+v.label+(v.value==null?'':' = '+v.value);e.append(p);}for(let issue of j.uncertainties||[]){let p=document.createElement('p');p.className='warning';p.textContent=issue;e.append(p);}if(!j.supported){blocked=true;throw Error('Geometria no compatible o dades insuficients. Revisa les evidències.');}blocked=false;detected=null;kind=j.kind==='revolution'?'revolution':'flat';$('type').value=kind;typeUI();if(kind==='revolution'){for(let [k] of revKeys)$('rev'+k).value=j.revolution?.[k]??'';}else{let d=[j.width,j.height,j.thickness];if(!goodDims(d)||!Array.isArray(j.outer)||j.outer.length<3||j.outer.length>1024||!Array.isArray(j.holes)||j.holes.length>40)throw Error('Falten cotes o contorn.');let L=j.outer.map(p=>[p.x,p.y]),b=bounds(L.map(p=>[...p,0]));if(Math.abs(b.d[0]-d[0])>.01||Math.abs(b.d[1]-d[1])>.01)throw Error('Contorn i cotes incompatibles.');let norm=([x,y])=>[(x-b.lo[0])/d[0],(y-b.lo[1])/d[1]];writeOutline(L.map(norm));['X','Y','Z'].forEach((k,i)=>$(k).value=d[i]);holes=j.holes.filter(h=>h.kind==='circle').map(h=>({x:h.x==null?null:h.x-b.lo[0],y:h.y==null?null:h.y-b.lo[1],d:h.diameter}));polygons=j.holes.filter(h=>h.kind==='polygon').map(h=>h.points.map(p=>norm([p.x,p.y])));holeUI();}if(!build())throw Error('Revisa les cotes que falten.');$('aiInfo').textContent='Interpretació rebuda. Verifica totes les operacions i mesures.';drawSource();}catch(e){if(id===session){$('aiInfo').textContent=e.message;status(e.message);}}finally{if(id===session){busy=false;sync();}}}
+function stlBytes(m){let b=new ArrayBuffer(84+m.f.length*50),dv=new DataView(b),z=bounds(m.v).lo[2];dv.setUint32(80,m.f.length,true);for(let i=0;i<m.f.length;i++){let p=m.f[i].map(j=>{let q=m.v[j];return[q[0],q[1],q[2]-z]});[...normal(...p),...p.flat()].forEach((v,j)=>dv.setFloat32(84+i*50+j*4,v,true));}return b;}
+function save(blob,ext){let u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=(name.replace(/[^a-zA-Z0-9._-]/g,'-')||'peca')+'.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);}
+function drawLayers(){let c=$('layerCanvas'),x=c.getContext('2d'),w=c.width,h=c.height,k=Math.min((w-30)/220,(h-30)/215),ox=(w-220*k)/2,oy=(h+215*k)/2,px=a=>ox+a*k,py=a=>oy-a*k;x.fillStyle='#e7edf5';x.fillRect(0,0,w,h);x.strokeStyle='#bdcad8';x.beginPath();for(let a=0;a<=220;a+=10){x.moveTo(px(a),py(0));x.lineTo(px(a),py(215));}for(let a=0;a<=215;a+=10){x.moveTo(px(0),py(a));x.lineTo(px(220),py(a));}x.stroke();let i=Number($('layers').value),l=slicedLayers[i];if(!l)return;x.strokeStyle='#0766d2';x.beginPath();for(let [a,b,c,d] of l[1]){x.moveTo(px(a),py(b));x.lineTo(px(c),py(d));}x.stroke();$('layerInfo').textContent='Capa '+(i+1)+' de '+slicedLayers.length+' · Z '+l[0]+' mm'+(truncated?' · parcial':'')+' · moviments lineals d’extrusió';}
+async function slice(){if($('slice').disabled)return;let id=session,saved=model,base='https://estudi-3d-k2-se-slicer.onrender.com';busy=true;sync();$('printInfo').textContent='Comprovant laminador…';try{let h=await fetch(base+'/health',{signal:AbortSignal.timeout(25000)}),j=await h.json();if(!h.ok||!j.ready||!j.materials?.includes($('material').value))throw Error('Perfil oficial no disponible. Exporta STL per laminar a Creality Print.');let r=await fetch(base+'/slice?material='+encodeURIComponent($('material').value)+'&support='+$('support').value,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:stlBytes(saved),signal:AbortSignal.timeout(140000)});if(!r.ok)throw Error('El laminador ha rebutjat la peça.');let f=await r.blob(),text=await f.text();if(id!==session||saved!==model)return;if(!f.size||!/(?:^|\n)\s*START_PRINT\b/m.test(text)||!/(?:^|\n)\s*END_PRINT\b/m.test(text))throw Error('G-code incomplet.');let q=parseToolpaths(text);slicedLayers=q.layers;truncated=q.truncated;$('layers').max=Math.max(0,slicedLayers.length-1);$('layers').value=0;$('layers').disabled=$('prev').disabled=$('next').disabled=!slicedLayers.length;drawLayers();gcode=f;$('gReviewWrap').hidden=false;$('gReview').checked=false;$('printInfo').textContent='G-code rebut del perfil oficial. Revisa’l a Creality Print abans d’imprimir.';}catch(e){if(id===session)$('printInfo').textContent=e.message;}finally{if(id===session){busy=false;sync();}}}
+for(let [k,label] of revKeys){let l=document.createElement('label'),i=document.createElement('input');l.textContent=label;i.id='rev'+k;i.type='number';i.step=k==='N'?'1':'.01';i.oninput=()=>invalidate();l.append(i);$('revParams').append(l);}
+$('type').onchange=()=>{kind=$('type').value;typeUI();invalidate();};for(let id of ['X','Y','Z','outline'])$(id).oninput=()=>invalidate();$('hole').onclick=()=>{holes.push({x:null,y:null,d:null});holeUI();invalidate();};$('build').onclick=build;$('review').onchange=()=>{approved=$('review').checked;sync();};
+$('import').onclick=()=>{adding=false;$('files').click();};$('add').onclick=()=>{adding=true;$('files').click();};$('files').onchange=e=>{let a=[...e.target.files];e.target.value='';ingest(a,adding);};$('reset').onclick=reset;$('detect').onclick=()=>{try{detectLocal();}catch(e){status(e.message);}};$('ocr').onclick=ocr;$('ai').onclick=ai;
+$('crop').onclick=()=>{mode='crop';points=[];drawSource();status('Marca dues cantonades oposades de la vista.');sync();};$('full').onclick=()=>{region=null;mode='';points=[];drawSource();};$('trace').onclick=()=>{mode='trace';points=[];drawSource();status('Marca els punts del perímetre exterior i prem Tancar traçat.');sync();};$('undo').onclick=()=>{points.pop();drawSource();sync();};$('finish').onclick=()=>{try{let q=outlineFromPixels(points);kind='flat';$('type').value=kind;typeUI();writeOutline(q.L);detected={row:current(),points:points.slice(),markers:[]};holes=[];polygons=[];holeUI();mode='';points=[];invalidate();drawSource();status('Contorn manual preparat. Introdueix cotes i forats.');}catch(e){status(e.message);}};
+$('sourceCanvas').onclick=e=>{if(!mode||!current()||busy)return;let c=$('sourceCanvas'),r=c.getBoundingClientRect(),k=Math.min(r.width/c.width,r.height/c.height),p=[Math.max(0,Math.min(c.width,(e.clientX-r.left-(r.width-c.width*k)/2)/k)),Math.max(0,Math.min(c.height,(e.clientY-r.top-(r.height-c.height*k)/2)/k))];points.push(p);if(mode==='crop'&&points.length===2){let [a,b]=points;region={x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),w:Math.abs(a[0]-b[0]),h:Math.abs(a[1]-b[1])};mode='';points=[];if(region.w<15||region.h<15){region=null;status('Zona massa petita.');}else try{detectLocal();}catch(e){status(e.message);}}drawSource();sync();};
+$('demo').onclick=()=>{reset();name='exemple-80x60';$('X').value=80;$('Y').value=60;$('Z').value=8;writeOutline([[0,0],[1,0],[1,1],[0,1]]);holes=[{x:40,y:30,d:22},{x:10,y:10,d:8},{x:70,y:10,d:8},{x:10,y:50,d:8},{x:70,y:50,d:8}];holeUI();build();status('Exemple independent de prova, no és un plànol importat.');};
+for(let [id,a,t] of [['iso',-.65,.72],['top',0,0],['front',0,Math.PI/2],['side',Math.PI/2,Math.PI/2]])$(id).onclick=()=>{angle=a;tilt=t;scale=1;drawModel();};for(let [id,k] of [['plus',1.25],['minus',.8]])$(id).onclick=()=>{scale=Math.min(3,Math.max(.4,scale*k));drawModel();};let drag=null;$('modelCanvas').onpointerdown=e=>{drag=[e.clientX,e.clientY];e.currentTarget.setPointerCapture(e.pointerId);};$('modelCanvas').onpointermove=e=>{if(!drag)return;angle+=(e.clientX-drag[0])*.008;tilt=Math.min(1.57,Math.max(-1.57,tilt+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];drawModel();};$('modelCanvas').onpointerup=$('modelCanvas').onpointercancel=()=>{drag=null;};window.addEventListener('resize',drawModel);
+$('stl').onclick=()=>{if(!$('stl').disabled)save(new Blob([stlBytes(model)],{type:'model/stl'}),'stl');};$('obj').onclick=()=>{if(!$('obj').disabled)save(new Blob([model.v.map(p=>'v '+p.join(' ')).join('\n')+'\n'+model.f.map(f=>'f '+f.map(i=>i+1).join(' ')).join('\n')],{type:'text/plain'}),'obj');};$('slice').onclick=slice;$('gReview').onchange=sync;$('gSave').onclick=()=>{if(!$('gSave').disabled&&gcode)save(gcode,'gcode');};for(let id of ['material','support'])$(id).onchange=()=>{gcode=null;clearLayers();$('gReviewWrap').hidden=true;sync();};$('layers').oninput=drawLayers;for(let [id,d] of [['prev',-1],['next',1]])$(id).onclick=()=>{$('layers').value=Math.min(slicedLayers.length-1,Math.max(0,Number($('layers').value)+d));drawLayers();};reset();
+</script></body></html>
