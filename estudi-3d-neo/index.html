@@ -68,7 +68,7 @@ for(const id of ['export','obj','saveProject']){const prev=$(id).onclick;$(id).o
 
 function technicalMask(rgba,w,h,threshold){
  const n=w*h,raw=new Uint8Array(n);for(let i=0;i<n;i++){let R=rgba[4*i],G=rgba[4*i+1],B=rgba[4*i+2],gray=(R+G+B)/3;raw[i]=((B-R<33&&gray<Math.min(195,threshold+10))||gray<55)?1:0;}
- const rad=Math.max(1,Math.min(5,Math.round(Math.max(w,h)/125)));
+ const rad=Math.max(1,Math.min(5,Math.round(Math.max(w,h)/145)));
  function morph(a,r,dilate,horiz){let out=new Uint8Array(n);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=dilate?0:1;for(let j=-r;j<=r;j++){let xx=x+(horiz?j:0),yy=y+(horiz?0:j);let p=xx>=0&&yy>=0&&xx<w&&yy<h?a[yy*w+xx]:0;if(dilate?p:!p){v=dilate?1:0;break;}}out[y*w+x]=v;}return out;}
  let ink=morph(morph(morph(morph(raw,rad,true,true),rad,true,false),rad,false,true),rad,false,false);
  function components(a,target){let seen=new Uint8Array(n),q=new Int32Array(n),parts=[];for(let i=0;i<n;i++){if(seen[i]||a[i]!==target)continue;let head=0,end=1,border=false,x0=w,y0=h,x1=-1,y1=-1;q[0]=i;seen[i]=1;while(head<end){let p=q[head++],x=p%w,y=(p/w)|0;x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);if(x===0||y===0||x===w-1||y===h-1)border=true;for(let z of [x?p-1:-1,x<w-1?p+1:-1,y?p-w:-1,y<h-1?p+w:-1])if(z>=0&&!seen[z]&&a[z]===target){seen[z]=1;q[end++]=z;}}parts.push({pixels:Array.from(q.subarray(0,end)),border,x0,x1,y0,y1});}return parts;}
@@ -76,7 +76,7 @@ function technicalMask(rgba,w,h,threshold){
  let solid=new Uint8Array(n);for(const i of best.pixels)solid[i]=1;
  const holes=components(solid,0).filter(p=>!p.border);
  const candidates=[];let W=best.x1-best.x0+1,H=best.y1-best.y0+1;
- for(let p of holes){for(let i of p.pixels)solid[i]=1;let a=p.x1-p.x0+1,b=p.y1-p.y0+1,ratio=a/b,fill=p.pixels.length/(a*b);if(p.pixels.length>=Math.max(15,W*H*.00025)&&a>=4&&b>=4){p.round=ratio>.65&&ratio<1.5&&fill>.57&&fill<.90&&Math.max(a/W,b/H)<.18;candidates.push(p);}}
+ for(let p of holes){for(let i of p.pixels)solid[i]=1;let a=p.x1-p.x0+1,b=p.y1-p.y0+1,ratio=a/b,fill=p.pixels.length/(a*b);if(p.pixels.length>=Math.max(15,W*H*.00025)&&a>=4&&b>=4){p.round=ratio>.65&&ratio<1.5&&fill>.48&&fill<.90&&Math.max(a/W,b/H)<.18;candidates.push(p);}}
  candidates.sort((a,b)=>a.y0-b.y0||a.x0-b.x0);
  return{solid,candidates,x0:best.x0,x1:best.x1,y0:best.y0,y1:best.y1};
 }
