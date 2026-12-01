@@ -96,7 +96,13 @@ button{background:linear-gradient(155deg,#243851,#101a2b);border-color:#4b658d}
 #manualAdvanced input[type=range]{width:100%;margin:12px 0}
 #skZoom{font-variant-numeric:tabular-nums}
 @media(max-width:700px){#sketchBoard{aspect-ratio:1.05;max-height:540px!important}#sketchCAD .sketch-config{grid-template-columns:repeat(2,minmax(0,1fr))}#manualCAD .manual-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style></head><body><main><header><div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 3 43 14 43 34 24 45 5 34 5 14Z" stroke="#29e4ff" stroke-width="2.5"/><path d="M5 14 24 25 43 14 M24 25V45" stroke="#b276ff" stroke-width="2.5"/></svg></div><div><h1>3D electrónica igualada</h1><small>DE PLÀNOLS A IMPRESSIÓ 3D · TOT TIPUS DE PECES</small></div></div><div class="tag">V37 · 2D + 3D</div></header>
+
+#designPreviewControls{display:grid;grid-template-columns:1.1fr 1.1fr .75fr;gap:4px;margin:6px 0}
+#designPreviewControls button{font-size:11px;padding:5px 3px;min-height:40px}
+#designPrinter{width:100%;height:auto;aspect-ratio:1.3;max-height:none!important;display:block}
+#previewStatus{color:#c4d6e7;line-height:1.5}
+@media(max-width:700px){#designPrinter{aspect-ratio:1.22;max-height:none!important}}
+</style></head><body><main><header><div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 3 43 14 43 34 24 45 5 34 5 14Z" stroke="#29e4ff" stroke-width="2.5"/><path d="M5 14 24 25 43 14 M24 25V45" stroke="#b276ff" stroke-width="2.5"/></svg></div><div><h1>3D electrónica igualada</h1><small>DE PLÀNOLS A IMPRESSIÓ 3D · TOT TIPUS DE PECES</small></div></div><div class="tag">V38 · 2D + 3D</div></header>
 <section id="photoPanel" class="panel">
 <div class="studio-scan studio-import-only"><button id="pickPlan" class="primary" type="button" ><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V21H3ZM3 17 9 11 13 15 16 12 21 17M16 7H16.1"/></svg><span>IMPORTAR PLÀNOL</span></button></div><button id="takePlan" type="button" hidden aria-hidden="true" tabindex="-1"></button><button id="freshLive" type="button" hidden aria-hidden="true" tabindex="-1"></button>
 <input id="cameraPlan" type="file" accept="image/*" capture="environment" hidden><input id="galleryPlan" type="file" accept="image/*" hidden><div id="freshFrame" hidden style="position:relative;margin:10px 0"><div style="position:relative;background:#081222;border:1px solid #35eaff;border-radius:12px;overflow:hidden"><video id="freshVideo" autoplay muted playsinline style="width:100%;max-height:440px;display:block;object-fit:contain;background:#081222"></video><canvas id="scanLiveCanvas" hidden aria-label="Escaneig de càmera amb contorn i forats" style="width:100%;max-height:440px;object-fit:contain;display:none;background:#081222"></canvas></div><div class="actions" style="margin-top:8px"><button id="freshSnap" disabled>Fer foto del plànol ↓</button><button id="scanFreeze" disabled>Fixar escaneig</button><button id="scanRetry" disabled>Reprendre escaneig</button></div><p id="scanLegend" class="muted" aria-live="polite">Verd: contorn · Blau: forat seleccionat · Groc: possible buit.</p><div id="scanLiveChoices" class="actions"></div></div><p id="freshCamMsg" class="muted" role="status"></p>
@@ -1698,8 +1704,53 @@ function export3MF(){if(!model||e('export').disabled){e('printMain').click();ret
 const chunks=[],central=[];let offset=0,cs=0;function crc(a){let c=-1;for(let x of a){c^=x;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^-1)>>>0;}function head(n){let a=new Uint8Array(n);return [a,new DataView(a.buffer)];}
 for(let [name,body] of files){let n=enc.encode(name),b=enc.encode(body),c=crc(b),[h,v]=head(30);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint32(14,c,true);v.setUint32(18,b.length,true);v.setUint32(22,b.length,true);v.setUint16(26,n.length,true);chunks.push(h,n,b);let [z,w]=head(46);w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);w.setUint32(16,c,true);w.setUint32(20,b.length,true);w.setUint32(24,b.length,true);w.setUint16(28,n.length,true);w.setUint32(42,offset,true);central.push(z,n);offset+=h.length+n.length+b.length;cs+=z.length+n.length;}let [end,dv]=head(22);dv.setUint32(0,0x06054b50,true);dv.setUint16(8,files.length,true);dv.setUint16(10,files.length,true);dv.setUint32(12,cs,true);dv.setUint32(16,offset,true);download(new Blob([...chunks,...central,end],{type:'model/3mf'}),'peca.3mf','model/3mf');}
 e('design3MF').onclick=export3MF;
-function preview(){const cv2=e('designPrinter'),c=cv2.getContext('2d'),W=cv2.width,H=cv2.height;let bg=c.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#1b2c47');bg.addColorStop(1,'#060c16');c.fillStyle=bg;c.fillRect(0,0,W,H);const scale=1.2,P=([x,y,z])=>[W/2+(x-y)*.77*scale,H*.70+(x+y)*.32*scale-z*.83*scale];function poly(points,fill,stroke){c.beginPath();points.forEach((v,i)=>{let p=P(v);i?c.lineTo(...p):c.moveTo(...p);});c.closePath();if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.stroke();}}function line(a,b,col,w){c.beginPath();c.moveTo(...P(a));c.lineTo(...P(b));c.strokeStyle=col;c.lineWidth=w;c.stroke();}
-poly([[-110,-107.5,-5],[110,-107.5,-5],[110,107.5,-5],[-110,107.5,-5]],'#0c1e39','#263f64');poly([[-110,-107.5,0],[110,-107.5,0],[110,107.5,0],[-110,107.5,0]],'#183651','#5095d8');for(let x=-100;x<=100;x+=20){line([x,-107.5,0],[x,107.5,0],'#487db04d',1);line([-110,x,0],[110,x,0],'#487db04d',1);}if(model){let z=model.d[2]/2,faces=[];for(let f of model.f){let p=f.map(i=>{let v=model.v[i];return [v[0],v[1],v[2]+z]});let n=normal(...p);if(n[2]-.38*n[0]-.38*n[1]>0)faces.push({p,n,depth:p.reduce((a,v)=>a+v[0]+v[1]+v[2]*.5,0)/3});}faces.sort((a,b)=>a.depth-b.depth);for(let {p,n} of faces){let l=.48+.45*Math.max(0,.3*n[0]-.3*n[1]+.9*n[2]);poly(p,studioMetalColor([35,151,255],l,.08),null);}}c.font='600 13px system-ui';c.fillStyle='#c6dcf8';c.fillText('K2 SE · Simulació',12,20);}
+
+let previewMode='detail',previewAngle=0,previewModel=null,previewKey='';
+const previewControls=mk('div','designPreviewControls','','<button type="button" id="previewDetail" class="active">Peça acabada</button><button type="button" id="previewFullBed">Base sencera</button><button type="button" id="previewRotate" aria-label="Girar la peça">↻ Girar</button>');
+e('designPrinter').before(previewControls);
+const previewStatus=mk('p','previewStatus','notice');e('designPrinter').after(previewStatus);
+e('designPrinterPanel').querySelectorAll('p.notice').forEach(p=>{if(p!==previewStatus)p.textContent='Simulació geomètrica K2 SE · el zoom no modifica les dimensions ni el fitxer d’impressió.';});
+function changePreview(mode){previewMode=mode;e('previewDetail').classList.toggle('active',mode==='detail');e('previewFullBed').classList.toggle('active',mode==='bed');schedule();}
+e('previewDetail').onclick=()=>changePreview('detail');e('previewFullBed').onclick=()=>changePreview('bed');e('previewRotate').onclick=()=>{previewAngle=(previewAngle+1)%4;schedule();};
+function rasterFinishedMesh(projected,faces,vertices,W,H){
+ const depth=new Float32Array(W*H);depth.fill(-Infinity);const rgba=new Uint8ClampedArray(W*H*4);
+ for(let f of faces){
+  let a=projected[f[0]],b=projected[f[1]],c=projected[f[2]];if(!a||!b||!c)continue;
+  const den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(den)<1e-8)continue;
+  let n=normal(vertices[f[0]],vertices[f[1]],vertices[f[2]]),light=.46+.48*Math.max(0,n[0]*-.36+n[1]*.40+n[2]*.843)+.12*Math.pow(Math.max(0,n[2]),12);
+  let rgb=[196,208,222].map(v=>Math.max(0,Math.min(255,Math.round(v*light))));
+  let xmin=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),xmax=Math.min(W-1,Math.ceil(Math.max(a[0],b[0],c[0]))),ymin=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),ymax=Math.min(H-1,Math.ceil(Math.max(a[1],b[1],c[1])));
+  for(let y=ymin;y<=ymax;y++)for(let x=xmin;x<=xmax;x++){let px=x+.5,py=y+.5,u=((b[1]-c[1])*(px-c[0])+(c[0]-b[0])*(py-c[1]))/den,v=((c[1]-a[1])*(px-c[0])+(a[0]-c[0])*(py-c[1]))/den,w=1-u-v;if(u< -1e-7||v< -1e-7||w< -1e-7)continue;let z=u*a[2]+v*b[2]+w*c[2],idx=y*W+x;if(z<=depth[idx])continue;depth[idx]=z;let o=idx*4;rgba[o]=rgb[0];rgba[o+1]=rgb[1];rgba[o+2]=rgb[2];rgba[o+3]=255;}
+ }
+ return rgba;
+}
+const previewLayer=document.createElement('canvas');
+function preview(){
+ const cv2=e('designPrinter'),c=cv2.getContext('2d'),rect=cv2.getBoundingClientRect();if(rect.width<5||rect.height<5)return;
+ const W=Math.round(Math.min(1100,Math.max(420,rect.width*1.65))),H=Math.round(W*rect.height/rect.width);
+ const provisional=!!(model&&freshActive&&sourceName==='Foto del plànol'&&(!planValid||!freshGood||mobileMissing));
+ const key=[W,H,previewMode,previewAngle,provisional,model?.d?.join(',')].join('|');if(previewModel===model&&previewKey===key)return;previewModel=model;previewKey=key;
+ cv2.width=W;cv2.height=H;
+ let bg=c.createRadialGradient(W*.42,H*.38,0,W*.5,H*.55,Math.max(W,H)*.8);bg.addColorStop(0,'#2d4056');bg.addColorStop(.55,'#142234');bg.addColorStop(1,'#080e19');c.fillStyle=bg;c.fillRect(0,0,W,H);
+ const az=Math.PI/4+previewAngle*Math.PI/2,elv=Math.PI*38/180,ca=Math.cos(az),sa=Math.sin(az),se=Math.sin(elv),ce=Math.cos(elv);
+ function raw([x,y,z]){let h=x*ca+y*sa;return [x*sa-y*ca,h*se-z*ce,h*ce+z*se];}
+ const bed=[[-110,-107.5,0],[110,-107.5,0],[110,107.5,0],[-110,107.5,0]],zShift=model?model.d[2]/2:0,verts=model?model.v.map(([x,y,z])=>[x,y,z+zShift]):[];
+ let p=verts.map(raw),pb=bed.map(raw),fit=previewMode==='detail'&&p.length?p:[...p,...pb],lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];for(let q of fit)for(let k=0;k<2;k++){lo[k]=Math.min(lo[k],q[k]);hi[k]=Math.max(hi[k],q[k]);}
+ const scale=Math.min(W*(previewMode==='detail'?.78:.86)/Math.max(1,hi[0]-lo[0]),H*(previewMode==='detail'?.66:.69)/Math.max(1,hi[1]-lo[1])),cx=(lo[0]+hi[0])/2,cy=(lo[1]+hi[1])/2;
+ const screen=q=>[W/2+(q[0]-cx)*scale,H*.51+(q[1]-cy)*scale,q[2]],P=q=>screen(raw(q));
+ function poly(points,fill,stroke){c.beginPath();points.forEach((v,i)=>{let q=P(v);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);});c.closePath();if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=Math.max(1,W/600);c.stroke();}}
+ function line(a,b,col,w){let x=P(a),y=P(b);c.beginPath();c.moveTo(x[0],x[1]);c.lineTo(y[0],y[1]);c.strokeStyle=col;c.lineWidth=w;c.stroke();}
+ poly(bed.map(([x,y])=>[x,y,-3]),'#111925','#42556c');poly(bed,'#263b4f','#6c93b3');
+ for(let x=-100;x<=100;x+=10)line([x,-107.5,0],[x,107.5,0],x%50===0?'#7b9bb64d':'#7b9bb621',Math.max(.5,W/1000));
+ for(let y=-100;y<=100;y+=10)line([-110,y,0],[110,y,0],y%50===0?'#7b9bb64d':'#7b9bb621',Math.max(.5,W/1000));
+ if(model&&verts.length){let origin=P([0,0,0]),rx=Math.max(4,Math.min(W,model.d[0]*scale*.48+model.d[1]*scale*.20)),ry=Math.max(3,Math.min(H,rx*.36));c.save();c.translate(origin[0]+rx*.07,origin[1]+ry*.10);c.scale(rx,ry);let sh=c.createRadialGradient(0,0,.15,0,0,1);sh.addColorStop(0,'#0009');sh.addColorStop(1,'#0000');c.fillStyle=sh;c.fillRect(-1,-1,2,2);c.restore();
+  previewLayer.width=W;previewLayer.height=H;let pc=previewLayer.getContext('2d');let pixels=rasterFinishedMesh(p.map(screen),model.f,verts,W,H);pc.putImageData(new ImageData(pixels,W,H),0,0);c.drawImage(previewLayer,0,0);
+ }
+ const fs=Math.max(12,W*.025);c.font='600 '+fs+'px system-ui';c.fillStyle='#d2e7fa';c.textAlign='left';c.fillText(previewMode==='detail'?'K2 SE · Detall de la peça':'K2 SE · Plataforma 220 × 215 mm',12,fs+8);
+ if(!model){c.font=fs+'px system-ui';c.fillStyle='#b9ccdf';c.textAlign='center';c.fillText('Importa un plànol o crea una peça CAD',W/2,H*.49);}
+ if(provisional){c.fillStyle='#152033e8';c.fillRect(0,H-fs*2.15,W,fs*2.15);c.fillStyle='#ffd2a0';c.font='600 '+fs+'px system-ui';c.textAlign='center';c.fillText('Cotes pendents de confirmar',W/2,H-fs*.72);}
+ previewStatus.textContent=!model?'Encara no hi ha cap peça.':(provisional?'Geometria provisional: introdueix les cotes reals X/Y/Z i comprova els forats.':'Malla del model actiu · '+model.d.map(x=>Number(x.toFixed(2))).join(' × ')+' mm. El laminat i la impressió real poden variar.');
+}
 let originalDraw=draw;draw=function(){originalDraw();preview();};new ResizeObserver(schedule).observe(e('designPrinter'));e('realPartMode').click();schedule();
 })();
 </script><script>
