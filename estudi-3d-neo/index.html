@@ -116,7 +116,13 @@ button{background:linear-gradient(155deg,#243851,#101a2b);border-color:#4b658d}
 .unified-ref{display:flex;flex-direction:column;gap:4px;padding:7px;border:1px solid #405b7a;border-radius:6px;min-width:0;background:#0b1524}
 .unified-ref canvas{width:100%;height:100px;object-fit:contain;background:#fff}.unified-ref span,.unified-ref small{overflow-wrap:anywhere;font-size:12px}.unified-ref small{color:#b6c8dc}
 #importPrintValidation{border:1px solid #63768e;padding:10px;border-radius:6px;margin:8px 0}
-</style></head><body><main><header><div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 3 43 14 43 34 24 45 5 34 5 14Z" stroke="#29e4ff" stroke-width="2.5"/><path d="M5 14 24 25 43 14 M24 25V45" stroke="#b276ff" stroke-width="2.5"/></svg></div><div><h1>3D electrónica igualada</h1><small>DE PLÀNOLS A IMPRESSIÓ 3D · TOT TIPUS DE PECES</small></div></div><div class="tag">V40 · 2D + 3D</div></header>
+
+#revolutionCAD{margin:12px 0;padding:12px}#revolutionCAD summary{font-weight:750;cursor:pointer;font-size:16px}
+#revolutionCAD .rev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+#revDiagram{width:100%;height:auto;background:#fff;border-radius:6px;border:1px solid #456a9b;max-height:380px}
+#revGenerate{min-height:44px;width:100%}
+@media(max-width:700px){#revolutionCAD .rev-grid{grid-template-columns:1fr 1fr}#revolutionCAD input{font-size:16px}}
+</style></head><body><main><header><div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 3 43 14 43 34 24 45 5 34 5 14Z" stroke="#29e4ff" stroke-width="2.5"/><path d="M5 14 24 25 43 14 M24 25V45" stroke="#b276ff" stroke-width="2.5"/></svg></div><div><h1>3D electrónica igualada</h1><small>DE PLÀNOLS A IMPRESSIÓ 3D · TOT TIPUS DE PECES</small></div></div><div class="tag">V41 · 2D + 3D</div></header>
 <section id="photoPanel" class="panel">
 <div class="studio-scan studio-import-only"><button id="pickPlan" class="primary" type="button" ><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V21H3ZM3 17 9 11 13 15 16 12 21 17M16 7H16.1"/></svg><span>IMPORTAR PLÀNOL</span></button></div><button id="takePlan" type="button" hidden aria-hidden="true" tabindex="-1"></button><button id="freshLive" type="button" hidden aria-hidden="true" tabindex="-1"></button>
 <input id="cameraPlan" type="file" accept="image/*" capture="environment" hidden><input id="galleryPlan" type="file" accept="image/*" hidden><div id="freshFrame" hidden style="position:relative;margin:10px 0"><div style="position:relative;background:#081222;border:1px solid #35eaff;border-radius:12px;overflow:hidden"><video id="freshVideo" autoplay muted playsinline style="width:100%;max-height:440px;display:block;object-fit:contain;background:#081222"></video><canvas id="scanLiveCanvas" hidden aria-label="Escaneig de càmera amb contorn i forats" style="width:100%;max-height:440px;object-fit:contain;display:none;background:#081222"></canvas></div><div class="actions" style="margin-top:8px"><button id="freshSnap" disabled>Fer foto del plànol ↓</button><button id="scanFreeze" disabled>Fixar escaneig</button><button id="scanRetry" disabled>Reprendre escaneig</button></div><p id="scanLegend" class="muted" aria-live="polite">Verd: contorn · Blau: forat seleccionat · Groc: possible buit.</p><div id="scanLiveChoices" class="actions"></div></div><p id="freshCamMsg" class="muted" role="status"></p>
@@ -1974,8 +1980,8 @@ for(let a of document.querySelectorAll('input[type=number]'))a.setAttribute('inp
  let meshes=refs.filter(r=>r.file),imgs=refs.filter(r=>r.canvas);if(meshes.length>1)throw Error('Hi ha més d’un model 3D. Per evitar barrejar peces, importa un sol model i les seves imatges de referència.');
  if(meshes.length===1){let r=meshes[0],m=await readMesh(r.file,r.kind),q=printGeometryCheck(m);if(!q.ok||!q.fit)throw Error(q.reason||'La peça supera 220 × 215 × 245 mm de la K2 SE.');if(token!==epoch)return;load(m,true);sourceName=r.name;freshActive=false;el('preset').value='custom';syncShape();refreshMetrics();el('home').click();r.note='Model 3D vàlid · '+q.d.map(v=>Number(v.toFixed(2))).join(' × ')+' mm';for(let im of imgs)im.note='Referència visual, no modifica la malla';meshNeedsReview=true;show();status('Model 3D detectat. Confirma la unitat (mm) i que correspon a les referències abans d’exportar.');return;}
  if(!imgs.length)throw Error('Cap plànol o model llegible.');
- if(imgs.length===1&&imgs[0].kind==='image'){let a=analyze(imgs[0]);imgs[0].note=a.why;if(a.kind!=='plan'){show();throw Error('No es detecta un plànol 2D fiable. Importa una vista ortogonal amb cotes o un model STL/OBJ/3MF.');}usePlan(imgs[0].canvas);status('Plànol detectat. Revisió automàtica del contorn i de les cotes.');show();return;}
  status('Llegint i comparant les referències…');await readText(imgs,token);if(token!==epoch)return;
+ if(window.studioSuggestRevolution?.(imgs.map(r=>r.text||''))){for(let r of imgs)r.note='Referència de peça de revolució';show();status('S’ha detectat un possible plànol de revolució. Completa les cotes de planta i secció a l’editor que s’ha obert. No es generarà una placa plana incorrecta.');el('revolutionCAD').scrollIntoView({block:'start',behavior:'smooth'});return;}
  for(let r of imgs){r.analysis=analyze(r);r.note=r.analysis.why;}
  let candidates=imgs.filter(r=>r.analysis.kind==='plan').sort((a,b)=>b.analysis.score-a.analysis.score);if(!candidates.length)throw Error('No es detecta una vista 2D fiable. Importa una vista superior acotada o una malla 3D.');
  let best=candidates[0],matches=candidates.filter(r=>compare(best.analysis,r.analysis)),different=imgs.filter(r=>!matches.includes(r));best.note='Contorn principal seleccionat automàticament';for(let r of matches)if(r!==best){let same=r.analysis.holes.length===best.analysis.holes.length&&r.analysis.holes.every(h=>best.analysis.holes.some(q=>Math.hypot(h[0]-q[0],h[1]-q[1])<.025&&Math.abs(h[2]-q[2])<.03&&Math.abs(h[3]-q[3])<.03));r.note=same?'Contorn i candidats a forat compatibles':'Contorn compatible; revisa els forats';}for(let r of different)r.note+=' · referència addicional, no fusionada';
@@ -1995,5 +2001,58 @@ for(let a of document.querySelectorAll('input[type=number]'))a.setAttribute('inp
  const oldReset=resetFresh;resetFresh=function(){oldReset();if(!busy){meshNeedsReview=false;reviewedModel=null;}validate();};
  for(let id of ['designSTL','designOBJ','design3MF','printMain','studioExport','export','obj'])el(id).addEventListener('click',ev=>{if(!validate()){ev.preventDefault();ev.stopImmediatePropagation();note.scrollIntoView({block:'nearest'});}},true);
  validate();
+})();
+</script><script>
+(function revolutionCADV41(){
+const el=id=>document.getElementById(id);
+function flangeMesh(p){
+ const {D,d,H,T,bore,N,bolt,pcd,angle,ch}=p;
+ if(![D,d,H,T,bore,N,bolt,pcd,angle,ch].every(Number.isFinite)||D<=0||d<=0||d>D||T<=0||H<T||bore<0||bore>=d||!Number.isInteger(N)||N<0||N>32||ch<0)throw Error('Revisa els diàmetres, alçades i el nombre de forats.');
+ if(D>215||H>245)throw Error('La peça supera el volum útil de la K2 SE.');
+ if(ch>0&&(ch*2>=T||ch>=H-T&&H>T||ch>=(d-bore)/2||ch>=D/2))throw Error('Xamfrà massa gran.');
+ const circle=(r,x=0,y=0,n=128)=>Array.from({length:n},(_,i)=>[Math.round((x+r*Math.cos(i*2*Math.PI/n))*1e5)/1e5,Math.round((y+r*Math.sin(i*2*Math.PI/n))*1e5)/1e5]);
+ let outer=circle(D/2),inner=bore?circle(bore/2):null,hub=circle(d/2),holes=[];
+ if(N){if(bolt<=0||pcd<=0||pcd/2+bolt/2>=D/2-ch||pcd/2-bolt/2<=Math.max(H>T?d/2:0,bore/2)||N>1&&pcd*Math.sin(Math.PI/N)<=bolt)throw Error('Els forats de fixació toquen el contorn, el ressalt o un altre forat.');
+ for(let i=0;i<N;i++){let a=(angle+i*360/N)*Math.PI/180;holes.push(circle(bolt/2,pcd/2*Math.cos(a),pcd/2*Math.sin(a),64));}}
+ let v=[],f=[];const area=L=>L.reduce((s,p,i)=>{let q=L[(i+1)%L.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2,orient=(L,c)=>((area(L)>0)===c?L:[...L].reverse());
+ function cap(L,z,up){let m=cadTriangulate(L,1);for(let t of m.f){if(!t.every(i=>m.v[i][2]===1))continue;let off=v.length;for(let i of t)v.push([m.v[i][0],m.v[i][1],z]);f.push(up?[off,off+1,off+2]:[off,off+2,off+1]);}}
+ function wall(A,B,z0,z1,ccw){if(z1-z0<1e-8)return;A=orient(A,ccw);B=orient(B,ccw);for(let i=0;i<A.length;i++){let j=(i+1)%A.length,off=v.length;v.push([...A[i],z0],[...A[j],z0],[...B[j],z1],[...B[i],z1]);f.push([off,off+1,off+2],[off,off+2,off+3]);}}
+ let bottom=ch?circle(D/2-ch):outer,topBase=bottom,topHub=ch&&H>T?circle(d/2-ch):hub;
+ if(H>T&&d/2>=D/2-ch)throw Error('El ressalt ha de deixar una cara de suport a la brida.');
+ validLoops([bottom,...(inner?[inner]:[]),...holes]);cap([bottom,...(inner?[inner]:[]),...holes],0,false);
+ if(ch){wall(bottom,outer,0,ch,true);wall(outer,outer,ch,T-ch,true);wall(outer,topBase,T-ch,T,true);}else wall(outer,outer,0,T,true);
+ for(let L of holes)wall(L,L,0,T,false);
+ if(inner)wall(inner,inner,0,H,false);
+ if(H>T){validLoops([topBase,hub,...holes]);cap([topBase,hub,...holes],T,true);wall(hub,hub,T,H-ch,true);if(ch)wall(hub,topHub,H-ch,H,true);cap([topHub,...(inner?[inner]:[])],H,true);}else cap([topBase,...(inner?[inner]:[]),...holes],T,true);
+ let m={v,f};if(!meshVerified(m))throw Error('No s’ha pogut tancar la geometria. Revisa les cotes.');return m;
+}
+window.studioFlangeMesh=flangeMesh;
+const sec=document.createElement('details');sec.id='revolutionCAD';sec.className='panel';sec.innerHTML='<summary>CAD de revolució · brides, boixes i eixos</summary><p class="notice">Reconstrucció a partir de planta, alçat i secció. Defineix els diàmetres reals, el gruix de la brida, l’alçada total i el cercle de fixació. Les cotes detectades són propostes que cal verificar.</p><div class="rev-grid"><label>Ø exterior (mm)<input id="revD" type="number" step=".1" min=".1" max="215" value="44"></label><label>Ø ressalt (mm)<input id="revd" type="number" step=".1" min=".1" max="215" value="20"></label><label>Alçada total (mm)<input id="revH" type="number" step=".1" min=".1" max="245" value="22"></label><label>Gruix base (mm)<input id="revT" type="number" step=".1" min=".1" max="245" value="5.4"></label><label>Ø forat axial (mm)<input id="revbore" type="number" step=".1" min="0" value="10"></label><label>Nombre de forats<input id="revN" type="number" step="1" min="0" max="32" value="4"></label><label>Ø forats de fixació (mm)<input id="revbolt" type="number" step=".1" min="0" value="4.5"></label><label>Ø cercle de fixació (mm)<input id="revpcd" type="number" step=".1" min="0" value="34"></label><label>Angle inicial (°)<input id="revangle" type="number" step=".1" value="45"></label><label>Xamfrans exteriors 45° (mm)<input id="revch" type="number" min="0" step=".1" value=".6"></label></div><svg id="revDiagram" viewBox="0 0 640 290" role="img" aria-label="Planta i secció esquemàtica de la brida"></svg><p id="revIssue" class="notice"></p><label><input id="revConfirm" type="checkbox"> He revisat totes les cotes i confirmo que la peça no necessita cap geometria addicional no representada (rosques, forats radials, etc.).</label><div class="actions"><button type="button" class="primary" id="revGenerate">GENERAR PEÇA DE REVOLUCIÓ</button></div><p id="revStatus" role="status" class="notice"></p>';
+el('manualCAD').after(sec);
+let requiredExtra=false,active=null;
+const keys=['D','d','H','T','bore','N','bolt','pcd','angle','ch'];
+function read(){let p={};for(let k of keys){let a=el('rev'+k);p[k]=a.value.trim()===''?NaN:Number(a.value);}return p;}
+function draw(){let p=read(),svg=el('revDiagram');svg.replaceChildren();if(!keys.every(k=>Number.isFinite(p[k]))||p.D<=0||p.H<=0||p.d<=0||p.T<=0||p.d>p.D||p.T>p.H||p.N<0||p.N>32)return;let ns='http://www.w3.org/2000/svg',k=Math.min(210/p.D,200/p.H);function node(t,a,txt){let e=document.createElementNS(ns,t);for(let [n,v] of Object.entries(a))e.setAttribute(n,v);if(txt!==undefined)e.textContent=txt;svg.append(e);}
+ const c=(x,y,r,fill='#d6e0e9')=>node('circle',{cx:x,cy:y,r:Math.max(0,r),fill,stroke:'#355d87','stroke-width':1.5});
+ c(150,145,p.D*k/2);c(150,145,p.d*k/2);if(p.bore)c(150,145,p.bore*k/2,'#fff');for(let i=0;i<p.N;i++){let a=(p.angle+i*360/p.N)*Math.PI/180;c(150+p.pcd*k/2*Math.cos(a),145-p.pcd*k/2*Math.sin(a),p.bolt*k/2,'#fff');}
+ let x=470,y=247,r=p.D*k/2,h=p.d*k/2,b=p.bore*k/2,t=p.T*k,z=p.H*k;
+ node('path',{d:'M'+(x-r)+' '+y+'V'+(y-t)+'H'+(x-h)+'V'+(y-z)+'H'+(x-b)+'V'+y+'ZM'+(x+b)+' '+y+'V'+(y-z)+'H'+(x+h)+'V'+(y-t)+'H'+(x+r)+'V'+y+'Z',fill:'#b9ccd9',stroke:'#355d87','stroke-width':1.5});
+ node('line',{x1:x,x2:x,y1:30,y2:260,stroke:'#5884a5','stroke-dasharray':'5 3'});
+ for(let [x0,y0,t0] of [[150,20,'PLANTA · Ø'+p.D],[470,20,'SECCIÓ · Z '+p.H],[150,278,p.N+' × Ø'+p.bolt+' sobre Ø'+p.pcd],[470,278,'Base '+p.T+' · ressalt Ø'+p.d]])node('text',{x:x0,y:y0,'text-anchor':'middle',fill:'#17467a','font-size':14},t0);
+}
+function invalidate(){if(active&&active===model){el('confirmPlan').checked=false;freshGood=false;planValid=false;for(let id of ['export','obj','saveProject'])el(id).disabled=true;window.studioPrintGeometryReady?.();}el('revConfirm').checked=false;draw();}
+sec.addEventListener('input',ev=>{if(ev.target.id!=='revConfirm')invalidate();});
+el('revGenerate').onclick=()=>{try{if(!el('revConfirm').checked)throw Error('Confirma les cotes i les operacions representades.');if(requiredExtra)throw Error('El plànol indica operacions addicionals no representables: cal un model 3D complet o modificar el disseny de manera explícita.');let p=read(),m=flangeMesh(p),q=printGeometryCheck(m);if(!q.ok||!q.fit)throw Error(q.reason||'Fora del volum útil.');resetFresh();load(m,true);sourceName='Foto del plànol';freshGood=true;planValid=true;mobileMissing=0;el('preset').value='custom';syncShape();el('cadEditPanel').hidden=false;let sheet=el('cadEditSVG');let group=document.createElementNS('http://www.w3.org/2000/svg','g');group.setAttribute('transform','translate(5 42) scale(1.17)');for(let c of el('revDiagram').children)group.append(c.cloneNode(true));sheet.replaceChildren(group);el('cadEditPending').textContent='Peça de revolució · modifica les cotes a CAD de revolució.';el('cadEditStatus').textContent='Malla de revolució tancada. Cotes revisades.';['planWidth','planHeight','planThickness'].forEach((id,i)=>el(id).value=q.d[i]);el('confirmPlan').checked=true;el('confirmPlan').dispatchEvent(new Event('change'));for(let id of ['w','h','t','lock'])el(id).disabled=true;active=model;window.studioPrintGeometryReady?.();el('revStatus').textContent='Peça generada i validada geomètricament · '+q.d.map(x=>Number(x.toFixed(2))).join(' × ')+' mm. Cal laminar abans d’imprimir.';el('realPartMode').click();schedule();el('cadDirectOutput').scrollIntoView({block:'start',behavior:'smooth'});}catch(e){el('revStatus').textContent=e.message;}};
+window.studioSuggestRevolution=(texts)=>{
+ let raw=texts.join(' ').replace(/(\d),(\d)/g,'$1.$2'),txt=raw.toLowerCase(),diam=[...txt.matchAll(/[ø⌀]\s*(\d+(?:\.\d+)?)/g)].map(m=>Number(m[1])),pattern=txt.match(/(\d+)\s*[x×]\s*[ø⌀]\s*(\d+(?:\.\d+)?)/),pcd=txt.match(/(?:s\s*\/|pcd|sobre|cercle de fixaci[oó])\s*[ø⌀]?\s*(\d+(?:\.\d+)?)/),relevant=/brida|flange|boixa|casquillo|acoplamiento|acoblament/.test(txt)||diam.length>=3&&/corte|secci[oó]n|secci[oó]|section/.test(txt);
+ if(!relevant)return false;
+ for(let k of keys)el('rev'+k).value='';
+ if(diam.length)el('revD').value=Math.max(...diam);
+ if(pattern){el('revN').value=Number(pattern[1]);el('revbolt').value=Number(pattern[2]);}if(pcd)el('revpcd').value=Number(pcd[1]);
+ requiredExtra=/\b(?:ciego|ceg|blind|rosca|thread|radial)\b/.test(txt);
+ el('revIssue').textContent=requiredExtra?'S’han detectat mencions a un forat cec, radial o rosca. Aquesta geometria necessita un model complet; no s’exportarà una peça incompleta.':'Possible peça de revolució detectada. Completa i verifica les cotes que falten amb les vistes del plànol.';
+ el('revConfirm').checked=false;sec.open=true;draw();return true;
+};
+draw();
 })();
 </script></body></html>
