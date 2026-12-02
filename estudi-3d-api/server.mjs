@@ -25,15 +25,28 @@ http.createServer(async(req,res)=>{
   pruneTransfers();let x=transfers.get(route.pathname.split('/').pop());if(!x)return send(404,{error:'Enllaç caducat. Torna a preparar el fitxer.'});
   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="'+x.name+'"','Content-Length':x.bytes.length,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});return res.end(x.bytes);
  }
- if(req.method==='POST'&&route.pathname==='/download'){
-  if(req.headers.origin!==origin)return send(403,{error:'Origen no permès'});
-  let name=String(route.searchParams.get('name')||'').replace(/[^a-zA-Z0-9._-]/g,'-').replace(/^\.+/,'').slice(0,120),n=Number(req.headers['content-length']||0);
-  if(!/\.(gcode|gco|stl|obj|zip|json)$/i.test(name)||!Number.isSafeInteger(n)||n<=0||n>transferLimit)return send(413,{error:'Fitxer no admès o superior a 32 MB. Utilitza Compartir o divideix la carpeta.'});
+ if(req.method==='GET'&&route.pathname==='/download-health')return send(200,{ready:true,version:2});
+ if(req.method==='POST'&&['/download','/download-direct'].includes(route.pathname)){
+  const direct=route.pathname==='/download-direct',from=req.headers.origin;
+  if(from!==origin&&!(direct&&!from&&String(req.headers.referer||'').startsWith(origin+'/')))return send(403,{error:'Origen no permès'});
+  let name=String(route.searchParams.get('name')||'').replace(/[^a-zA-Z0-9._-]/g,'-').replace(/^\.+/,'').slice(0,120),mode=route.searchParams.get('encoding')==='base64'?'base64':'binary',n=Number(route.searchParams.get('size')||req.headers['content-length']||0);
+  if(!/\.(gcode|gco|stl|obj|zip|json)$/i.test(name)||!Number.isSafeInteger(n)||n<=0||n>transferLimit)return send(413,{error:'Fitxer no admès o superior a 32 MB.'});
   let now=Date.now();if(now-transferWindow>60000){transferWindow=now;transferCount=0;}
   if(transferActive>=2||transferCount>=12||transferBytes()+transferReserved+n>transferBudget)return send(429,{error:'Servei de descàrrega temporal ocupat. Torna-ho a provar.'});
   transferActive++;transferCount++;transferReserved+=n;
-  try{let chunks=[],size=0;req.setTimeout(30000,()=>req.destroy());for await(let c of req){size+=c.length;if(size>n){req.destroy();return;}chunks.push(c);}if(size!==n)return send(400,{error:'Transferència incompleta'});let bytes=Buffer.concat(chunks,n),id=randomBytes(32).toString('hex');transfers.set(id,{bytes,name,expires:Date.now()+transferTTL});return send(200,{path:'/download/'+id,size:n,sha256:createHash('sha256').update(bytes).digest('hex')});}
-  catch(e){if(!res.headersSent&&!res.destroyed)return send(400,{error:'Transferència interrompuda'});}finally{transferActive--;transferReserved-=n;}return;
+  try{
+   let chunks=[],size=0,max=mode==='base64'?Math.ceil(n/3)*4+4:n;
+   if(direct)max=max*3+100;
+   req.setTimeout(30000,()=>req.destroy());
+   for await(let c of req){size+=c.length;if(size>max){return send(413,{error:'Transferència massa gran'});}chunks.push(c);}
+   let raw=Buffer.concat(chunks,size),bytes=raw;
+   if(mode==='base64'){let b64=direct?new URLSearchParams(raw.toString('utf8')).get('data'):raw.toString('ascii');if(!b64||b64.length!==Math.ceil(n/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(b64))return send(400,{error:'Codificació incompleta'});bytes=Buffer.from(b64,'base64');}
+   if(bytes.length!==n)return send(400,{error:'Transferència incompleta'});
+   const sha256=createHash('sha256').update(bytes).digest('hex'),expected=route.searchParams.get('sha256');
+   if(expected&&expected!==sha256)return send(400,{error:'Integritat incorrecta'});
+   if(direct){res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="'+name+'"','Content-Length':bytes.length,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});return res.end(bytes);}
+   let id=randomBytes(32).toString('hex');transfers.set(id,{bytes,name,expires:Date.now()+transferTTL});return send(200,{path:'/download/'+id,size:n,sha256});
+  }catch(e){if(!res.headersSent&&!res.destroyed)return send(400,{error:'Transferència interrompuda'});}finally{transferActive--;transferReserved-=n;}return;
  }
  if(req.method==='GET'&&req.url==='/health')return send(200,{ready:!!(process.env.OPENAI_API_KEY&&process.env.CAD_ACCESS_TOKEN)});
  if(req.method!=='POST'||req.url!=='/interpret')return send(404,{error:'No disponible'});
