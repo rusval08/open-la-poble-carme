@@ -73,10 +73,12 @@ def slice_file(data,material,support):
         for name,obj in [('machine',machine),('process',process),('filament',filament)]:
             (p/(name+'.json')).write_text(json.dumps(obj))
         settings=str(p/'machine.json')+';'+str(p/'process.json')
-        args=['xvfb-run','-a',str(ROOT/'AppRun'),'--slice','0','--outputdir',str(out),'--load-settings',settings,'--load-filaments',str(p/'filament.json'),'--need-gcode-file',str(p/'part.stl')]
+        args=['xvfb-run','-a',str(ROOT/'AppRun'),'--cli','--slice','0','--outputdir',str(out),'--load-settings',settings,'--load-filaments',str(p/'filament.json'),'--need-gcode-file',str(p/'part.stl')]
         try:
             r=subprocess.run(args,cwd=p,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=100)
-        except subprocess.TimeoutExpired: raise RuntimeError('Temps límit del laminador')
+        except subprocess.TimeoutExpired as e:
+            print('Slicer timeout', (e.stdout or b'')[-4000:].decode(errors='replace'), flush=True)
+            raise RuntimeError('Temps límit del laminador')
         if r.returncode: print('Slicer exit',r.returncode,r.stdout[-1800:].decode(errors='replace'),flush=True);raise RuntimeError('El laminador ha rebutjat la peça')
         return get_gcode(out)
 
