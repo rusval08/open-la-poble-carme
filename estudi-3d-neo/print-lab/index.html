@@ -1637,7 +1637,7 @@ $('makeDesign').onclick=()=>{if(busy)return;try{let type=$('designType').value,g
 
 let projectDB=null,projectDBPromise=null,projectId=null,projectCreated=0,projectTimer=null,projectRestoring=false,projectStarted=false,projectWrite=0,projectSaved=0,projectImageCache=new WeakMap();
 const designFields=['designType','designText','designFont','nameWidth','nameThick','nameBase','handStyle','handKind','handLength','handWidth','handHub','handBore','handThick','tagW','tagH','tagZ','tagR','tagHole'];
-function projectExists(){return !!(rows.length||$('outline').value.trim()||model||kind==='revolution'&&revKeys.some(([k])=>$('rev'+k).value!==''));}
+function projectExists(){return !!(rows.length||$('outline').value.trim()||model||['X','Y','Z'].some(k=>$(k).value!=='')||kind==='revolution'&&revKeys.some(([k])=>$('rev'+k).value!==''));}
 function projectTitle(){return ($('projectName').value.trim()||name||'Peça').slice(0,100);}
 function projectMessage(t){$('projectStatus').textContent=t;}
 function projectIdentifier(){return typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
@@ -1726,8 +1726,9 @@ async function restoreProjectRecord(p,decoded){
 async function openProject(id,auto=false){
  if(projectRestoring||busy)return false;
  if(!auto&&projectExists()&&!await saveProject(false))return false;
+ if(projectRestoring||busy)return false;let requestedSession=session;
  projectRestoring=true;$('openProjects').disabled=$('saveProject').disabled=true;
- try{let db=await getProjectDB(),p=await requestResult(db.transaction('projects','readonly').objectStore('projects').get(id));if(!p)throw Error('Projecte no trobat.');let decoded=await restoreSource(p.source);await restoreProjectRecord(p,decoded);projectMessage('✓ Projecte recuperat: '+p.title);$('projectsFolder').hidden=true;return true;}
+ try{let db=await getProjectDB(),p=await requestResult(db.transaction('projects','readonly').objectStore('projects').get(id));if(!p)throw Error('Projecte no trobat.');let decoded=await restoreSource(p.source);if(session!==requestedSession)throw Error('S’ha canviat de projecte durant la càrrega.');await restoreProjectRecord(p,decoded);projectMessage('✓ Projecte recuperat: '+p.title);$('projectsFolder').hidden=true;return true;}
  catch(e){projectMessage('No s’ha pogut obrir: '+e.message);return false;}
  finally{projectRestoring=false;$('openProjects').disabled=false;$('saveProject').disabled=!projectExists();if(projectId===id)scheduleProjectSave();}
 }
@@ -1737,7 +1738,7 @@ async function deleteProject(id,title){
  if(projectId===id){projectRestoring=true;reset();projectRestoring=false;projectId=null;projectCreated=0;$('projectName').value='';$('saveProject').disabled=true;projectMessage('Projecte eliminat.');}else scheduleProjectSave();await refreshProjects();}
  catch(e){projectRestoring=false;projectMessage('No s’ha pogut eliminar: '+e.message);}
 }
-$('saveProject').onclick=()=>saveProject(true);
+$('saveProject').onclick=()=>{saveProject(true);if(typeof navigator!=='undefined'&&navigator.storage?.persist)navigator.storage.persist().catch(()=>{});};
 $('openProjects').onclick=()=>{$('projectsFolder').hidden=!$('projectsFolder').hidden;if(!$('projectsFolder').hidden){if(projectExists()&&!$('projectName').value)$('projectName').value=projectTitle();refreshProjects().catch(e=>projectMessage(e.message));}};
 $('closeProjects').onclick=()=>{$('projectsFolder').hidden=true;};
 $('projectName').onchange=()=>{if(projectExists())saveProject(true);};
