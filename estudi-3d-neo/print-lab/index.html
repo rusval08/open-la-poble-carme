@@ -2072,7 +2072,7 @@ let vp={open:false,source:null,path:null,frame:0,running:false,raf:0,last:0,seri
 function vpParse(text){
  if(typeof text!=='string'||text.includes('\0'))throw Error('G-code no vàlid.');
  let moves=[],pos=[0,0,0],e=0,abs=true,absE=true,unit=1,deb=0,unsupported=new Set(),clipped=0,layerSet=new Set(),deposited=0,limits=[220,215,245],feed=1200;
- const push=(a,b,extrude)=>{
+ const push=(a,b,extrude)=>{if([...a,...b].some(v=>!Number.isFinite(v)||Math.abs(v)>1e6))throw Error('Coordenades G-code no vàlides.');
   if(Math.hypot(...b.map((v,i)=>v-a[i]))<1e-8)return;
   if(moves.length>=300000)throw Error('Arxiu massa complex per a una simulació completa (300.000 moviments).');
   if(extrude&&[a,b].some(p=>p.some((v,i)=>v<-.05||v>limits[i]+.05))){clipped++;extrude=false;}
@@ -2084,7 +2084,7 @@ function vpParse(text){
   let c=cmd[1],v={};for(let m of l.matchAll(/([XYZEFIJKR])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g))v[m[1]]=Number(m[2]);
   if(c==='G20'){unit=25.4;continue;}if(c==='G21'){unit=1;continue;}
   if(c==='G90'){abs=true;continue;}if(c==='G91'){abs=false;continue;}if(c==='M82'){absE=true;continue;}if(c==='M83'){absE=false;continue;}
-  if(c==='G92'){for(let i=0;i<3;i++)if(v['XYZ'[i]]!==undefined)pos[i]=v['XYZ'[i]]*unit;if(v.E!==undefined)e=v.E*unit;continue;}
+  if(c==='G92'){for(let i=0;i<3;i++)if(v['XYZ'[i]]!==undefined){pos[i]=v['XYZ'[i]]*unit;unsupported.add('G92 XYZ');}if(v.E!==undefined)e=v.E*unit;continue;}
   if(['G10','G11','G5','G18','G19'].includes(c)){unsupported.add(c);continue;}
   if(!['G0','G1','G2','G3'].includes(c))continue;
   let a=pos.slice(),b=pos.map((p,i)=>v['XYZ'[i]]===undefined?p:(abs?0:p)+v['XYZ'[i]]*unit),ne=v.E===undefined?e:(absE?0:e)+v.E*unit,de=ne-e;
@@ -2146,10 +2146,12 @@ function vpDraw(){
  // The entire deposited part uses the same scale as the bed. The transparent
  // offscreen paths are cached with a fixed Z origin, then translated with the bed.
  if(vp.path){
-  if(!vp.cache||vp.cache.width!==w||vp.cache.height!==h||vp.drawn>q.index){vp.cache=canvasOf(w,h);vp.drawn=0;}
+  let pad=Math.ceil(P.vertical*245*k)+12;
+  if(!vp.cache||vp.cache.width!==w||vp.cache.height!==h+pad||vp.drawn>q.index){vp.cache=canvasOf(w,h+pad);vp.drawn=0;}
   let x=vp.cache.getContext('2d');x.lineCap='round';x.lineJoin='round';
-  for(let i=vp.drawn;i<q.index;i++){let m=vp.path.moves[i];if(!m.extrude)continue;line(m.a,m.b,'#b8c5ce',Math.max(.65,k*.44),x);}
-  vp.drawn=q.index;ctx.drawImage(vp.cache,0,-P.vertical*drop*k);
+  function deposit(m){let a=project([m.a[0],m.a[1],m.a[2]+gantry]),b=project([m.b[0],m.b[1],m.b[2]+gantry]),width=Math.max(.65,k*.44);x.strokeStyle='#8798a5';x.lineWidth=width+.45;x.beginPath();x.moveTo(a[0],a[1]+pad+.3);x.lineTo(b[0],b[1]+pad+.3);x.stroke();x.strokeStyle='#ccd9e1';x.lineWidth=width;x.beginPath();x.moveTo(a[0],a[1]+pad);x.lineTo(b[0],b[1]+pad);x.stroke();}
+  for(let i=vp.drawn;i<q.index;i++){let m=vp.path.moves[i];if(m.extrude)deposit(m);}
+  vp.drawn=q.index;ctx.drawImage(vp.cache,0,P.vertical*z*k-pad);
   let m=vp.path.moves[q.index];if(m?.extrude&&q.f>0){let a=m.a.map((v,i)=>v+(i===2?drop:0)),b=q.p.map((v,i)=>v+(i===2?drop:0));line(a,b,'#eef5fa',Math.max(.8,k*.44));}
  }
  // XY rails and moving direct-drive head; nozzle position follows G-code.
@@ -2192,10 +2194,10 @@ async function vpImport(file){
  }catch(e){if(serial===vp.serial)vpStatus('No s’ha carregat: '+e.message);}finally{if(serial===vp.serial){vp.loading=false;vpControls();}}
 }
 function vpTick(t){if(!vp.running||!vp.path)return;let dt=vp.last?Math.min(100,t-vp.last):16;vp.last=t;vp.frame=Math.min(vp.path.total,vp.frame+dt/1000*vp.path.total/Number($('vpSpeed').value||45));vpDraw();if(vp.frame>=vp.path.total){vpStop();vpStatus('Simulació acabada. '+vpDescription(vp.path));return;}vp.raf=requestAnimationFrame(vpTick);}
-function vpRun(){if(!vp.path)return;if(vp.frame>=vp.path.total){vp.frame=0;vp.cache=null;vp.drawn=0;}if(vp.running)return;vp.running=true;vp.last=0;$('vpPause').textContent='Ⅱ Pausa';vp.raf=requestAnimationFrame(vpTick);}
+function vpRun(){if(!vp.path||!vp.open)return;if(vp.frame>=vp.path.total){vp.frame=0;vp.cache=null;vp.drawn=0;}if(vp.running)return;vp.running=true;vp.last=0;$('vpPause').textContent='Ⅱ Pausa';vp.raf=requestAnimationFrame(vpTick);}
 function vpDescription(q){return (q.clipped?q.clipped+' moviments d’extrusió fora del volum útil. NO imprimeixis aquest arxiu sense revisar-lo. ':'')+(q.unsupported.length?'Ordres no representades: '+q.unsupported.join(', ')+'. ':'')+'Trajectòries llegides: '+q.moves.length.toLocaleString('ca-ES')+' · '+q.layers.length+' alçades d’extrusió. No és una certificació d’impressió.';}
 async function vpPrint(){
- if(!vp.source||vp.loading)return;vpStop();let serial=++vp.serial,src=vp.source;vp.loading=true;vpControls();vpStatus('Preparant la simulació…');
+ if(!vp.source||vp.loading||!vp.open)return;vpStop();let serial=++vp.serial,src=vp.source;vp.loading=true;vpControls();vpStatus('Preparant la simulació…');
  try{let blob=src.blob;
  if(src.type==='stl'){let base='https://estudi-3d-k2-se-slicer.onrender.com',mat=$('vpMaterial').value||'PLA',support=$('vpSupport').checked?'1':'0';vpStatus('Laminant l’STL amb el perfil oficial K2 SE…');let h=await fetch(base+'/health',{signal:usbTimeout(55000)}),j=await h.json();if(!h.ok||!j.ready||!j.materials?.includes(mat))throw Error('Laminador no disponible: '+(j.state||''));if(serial!==vp.serial)return;let r=await fetch(base+'/slice?material='+encodeURIComponent(mat)+'&support='+support,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:blob,signal:usbTimeout(150000)});if(!r.ok){let err=await r.json().catch(()=>({}));throw Error(err.error||'Error de laminació '+r.status);}blob=await r.blob();}
  let text=await blob.text();if(serial!==vp.serial)return;if(src.type==='stl')validateGcodeText(text,blob.size);let path=vpParse(text);vp.path=path;vp.frame=0;vp.cache=null;vp.drawn=0;vpStatus(vpDescription(path));vpDraw();vpRun();
