@@ -62,7 +62,7 @@ def get_gcode(out):
 
 def slice_file(data,material,support):
     check_stl(data)
-    with tempfile.TemporaryDirectory(prefix='job-',dir='/tmp/slicer') as t:
+    with tempfile.TemporaryDirectory(prefix='k2se-job-') as t:
         p=pathlib.Path(t);out=p/'out';out.mkdir()
         (p/'part.stl').write_bytes(data)
         machine=dict(OFFICIAL['machine'])
@@ -92,7 +92,7 @@ def selftest():
                 b=slice_file(cube(),m,False)
                 STATUS['materials'].append(m)
                 print('Selftest',m,len(b),flush=True)
-            except Exception as e: print('Selftest failed',m,str(e),flush=True)
+            except Exception as e: print('Selftest failed',m,str(e),flush=True);__import__('traceback').print_exc()
         STATUS['ready']=bool(STATUS['materials'])
         STATUS['state']='Prova de laminació superada' if STATUS['ready'] else 'Prova del laminador no superada; exportació directa desactivada'
     except Exception as e:
@@ -131,7 +131,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(200);self.headers_common();self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Disposition','attachment; filename="peca-k2-se.gcode"');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
         except ValueError as e: self.send_json(400,{'error':str(e)})
         except Exception as e:
-            print('Slice failed',str(e),flush=True)
+            print('Slice failed',str(e),flush=True);__import__('traceback').print_exc()
             try: self.send_json(422,{'error':'No s’ha pogut laminar amb el perfil oficial. No s’ha generat cap fitxer.'})
             except Exception: pass
         finally: LOCK.release()
