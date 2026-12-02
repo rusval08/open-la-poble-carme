@@ -1860,7 +1860,7 @@ function captureProject(){
  if(!projectExists())return null;
  if(!projectId){projectId=projectIdentifier();projectCreated=Date.now();$('projectName').value=projectTitle();}
  let title=projectTitle(),geo=snapshot(),markerData=detected?{row:rows.indexOf(detected.row),points:cp(detected.points||[]),markers:cp(detected.markers||[])}:null;
- return {version:1,id:projectId,title,created:projectCreated,updated:Date.now(),geo,source:rows.map(r=>({name:r.name,text:r.text||'',image:sourceImage(r.canvas)})),selected,region:region?cp(region):null,mode,points:cp(points),detected:markerData,ai:cp(aiDimensions),undo:cp(directStack),pointSeq,blocked,previewOnly,model:model?cp(model):null,gcode:gcode instanceof Blob?gcode:null,material:$('material').value,support:$('support').value,cleanView,angle,tilt,scale,showBed:$('showBed').checked,movieSpeed:$('movieSpeed').value,design:Object.fromEntries(designFields.map(k=>[k,$(k).value])),evidence:$('evidence').textContent,readings:$('readings').textContent,sourceInfo:$('sourceInfo').textContent};
+ return {version:1,id:projectId,title,created:projectCreated,updated:Date.now(),geo,source:rows.map(r=>({name:r.name,text:r.text||'',image:sourceImage(r.canvas)})),selected,region:region?cp(region):null,mode,points:cp(points),detected:markerData,ai:cp(aiDimensions),undo:cp(directStack),pointSeq,blocked,previewOnly,localReview:{reference:referenceResolved===true,direct:directAck===true,manual:approved===true&&$('review').checked},model:model?cp(model):null,gcode:gcode instanceof Blob?gcode:null,material:$('material').value,support:$('support').value,cleanView,angle,tilt,scale,showBed:$('showBed').checked,movieSpeed:$('movieSpeed').value,design:Object.fromEntries(designFields.map(k=>[k,$(k).value])),evidence:$('evidence').textContent,readings:$('readings').textContent,sourceInfo:$('sourceInfo').textContent};
 }
 function projectSummary(p){return {id:p.id,title:p.title,created:p.created,updated:p.updated,dims:p.geo.d.map(v=>Number.isFinite(v)?v:null),hasModel:!!p.model,hasGcode:!!p.gcode,views:p.source.length};}
 function writeProject(db,p){let tx=db.transaction(['projects','summaries'],'readwrite');let done=projectTransaction(tx);tx.objectStore('projects').put(p);tx.objectStore('summaries').put(projectSummary(p));return done;}
@@ -1910,8 +1910,8 @@ function restoreCAD(p,restoredRows){
  blocked=!!p.blocked;
  // Rebuild using stored editable CAD rather than trusting an unrelated mesh.
  if(hadModel){if(p.previewOnly)buildPreview();else if(kind==='revolution'||readyToBuild())build();}else invalidate();
- blocked=!!p.blocked;referenceResolved=false;directAck=false;approved=false;$('review').checked=false;drawModel();sync();
- return !!model&&hadModel&&JSON.stringify(model)===JSON.stringify(p.model)&&!previewOnly&&!blocked;
+ blocked=!!p.blocked;let same=!!model&&hadModel&&JSON.stringify(model)===JSON.stringify(p.model)&&!previewOnly&&!blocked;referenceResolved=!!(same&&p.localReview?.reference===true&&referencePending&&referenceConstraintsOK());directAck=!!(same&&p.localReview?.direct===true);approved=!!(same&&p.localReview?.manual===true&&(!referencePending||referenceResolved)&&(!directSource.length||directAck));$('review').checked=approved;drawModel();sync();
+ return same;
 }
 async function restoreProjectRecord(p,decoded){
  if(!p||p.version!==1||!p.geo||!Array.isArray(p.source))throw Error('Format de projecte no compatible.');
@@ -1970,7 +1970,7 @@ if(typeof navigator!=='undefined'&&navigator.serviceWorker&&window.isSecureConte
 const PORTABLE_LIMIT=120*1024*1024;
 function portableRecord(p){
  // Only editable project data, not executable printer commands or a trusted mesh.
- return {...p,model:!!p.model,gcode:null};
+ return {...p,model:!!p.model,gcode:null,localReview:null};
 }
 function portablePayload(records){return {format:'print-lab-pro-projects',version:1,projects:records.map(portableRecord)};}
 function portableFilename(t){return (String(t||'projecte').replace(/[^\p{L}\p{N}._-]+/gu,'-').replace(/^\.+/,'').slice(0,90)||'projecte')+'.printlab.json';}
@@ -2274,7 +2274,7 @@ function gcodeReviewOK(){return !!gcode&&(autoGcode===gcode||$('gReview').checke
 function autoPrintNote(t){$('autoPrintStatus').textContent=t;}
 async function gcodeAction(){
  if(busy||autoPrintRunning||usbTesting||vp.loading)return;
- autoPrintRunning=true;let sessionAtStart=session;
+ autoPrintRunning=true;$('slice').disabled=true;$('usbPrepare').disabled=true;let sessionAtStart=session;
  try{
   autoPrintNote('1/3 · Comprovant geometria i cotes…');
   if(blocked)throw Error('Hi ha operacions no compatibles o dades insuficients. Revisa el CAD.');
@@ -2301,7 +2301,7 @@ async function gcodeAction(){
   if(paths.unsupported.length)throw Error('Trajectòries no verificables: '+paths.unsupported.join(', ')+'. Revisa el G-code amb Creality Print.');
   autoGcode=file;sync();let f=prepareGcodeDirect();if(!f)throw Error('No s’ha pogut preparar la descàrrega.');
   $('printInfo').textContent='G-code K2 SE · '+material+' · '+f.blob.size.toLocaleString('ca-ES')+' bytes. Comprovacions tècniques superades.';
-  autoPrintNote('✓ Fitxer preparat i enviat a la carpeta local. Comprova les cotes i el filament físics abans d’imprimir.');
+  autoPrintNote('✓ Fitxer preparat. S’ha sol·licitat la còpia a la carpeta local. Comprova les cotes i el filament físics abans d’imprimir.');
   openSafeDownload(f.blob,f.name);
  }catch(e){if(sessionAtStart===session){autoGcode=null;sync();autoPrintNote('Atenció: '+e.message);}}
  finally{autoPrintRunning=false;sync();}
