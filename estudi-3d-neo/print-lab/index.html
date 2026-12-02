@@ -2110,11 +2110,11 @@ function vpParse(text){
 function vpProjection(w,h,focus=false){
  // World axes in millimetres. Nominal exterior 355 × 355 × 482 mm;
  // internal mechanical parts are visual approximations, not measured CAD.
- let rot=([x,y,z])=>[.94*(x-110)+.39*(y-107.5),.30*(x-110)-.72*(y-107.5)-.86*z];
+ let yaw=Math.PI/9,elev=Math.PI/6,cs=Math.cos(yaw),sn=Math.sin(yaw),se=Math.sin(elev),ce=Math.cos(elev);let rot=([x,y,z])=>[cs*(x-110)+sn*(y-107.5),se*(sn*(x-110)-cs*(y-107.5))-ce*z];
  let corners=[];for(let x of [-67.5,287.5])for(let y of [-70,285])for(let z of [-85,397])corners.push(rot([x,y,z]));
  let lo=[Math.min(...corners.map(p=>p[0])),Math.min(...corners.map(p=>p[1]))],hi=[Math.max(...corners.map(p=>p[0])),Math.max(...corners.map(p=>p[1]))],k=Math.min((w-34)/(hi[0]-lo[0]),(h-34)/(hi[1]-lo[1]));
- let target=focus?rot([110,107.5,100]):[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2];if(focus)k*=1.8;
- return {k,project:p=>{let q=rot(p);return [w/2+(q[0]-target[0])*k,h/2+(q[1]-target[1])*k];}};
+ let target=focus?rot([110,107.5,240]):[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2];if(focus)k*=1.8;
+ return {k,vertical:ce,project:p=>{let q=rot(p);return [w/2+(q[0]-target[0])*k,h/2+(q[1]-target[1])*k];}};
 }
 function vpAt(time){
  let path=vp.path;if(!path?.moves.length)return {index:0,f:0,p:[110,107.5,0]};
@@ -2125,7 +2125,7 @@ function vpAt(time){
 }
 function vpDraw(){
  let c=$('vpCanvas'),w=c.width,h=c.height,ctx=c.getContext('2d'),P=vpProjection(w,h,vp.focus),project=P.project,k=P.k;
- let q=vpAt(vp.frame),head=q.p.map((p,i)=>Math.max(0,Math.min([220,215,245][i],p))),z=head[2],gantry=260,drop=z-gantry;
+ let q=vpAt(vp.frame),head=q.p.map((p,i)=>Math.max(0,Math.min([220,215,245][i],p))),z=head[2],gantry=260,drop=gantry-z;
  function poly(points,color,stroke){ctx.beginPath();points.forEach((p,i)=>{let a=project(p);i?ctx.lineTo(...a):ctx.moveTo(...a);});ctx.closePath();ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=.8;ctx.stroke();}}
  function box(x,y,z,W,D,H,colors=['#354858','#202c38','#566777']){
  let A=[x,y,z],B=[x+W,y,z],C=[x+W,y+D,z],D0=[x,y+D,z],up=p=>[p[0],p[1],p[2]+H];
@@ -2139,7 +2139,7 @@ function vpDraw(){
  box(-60,268,377,346,16,20);box(-60,-65,377,346,16,20);
  for(let x of [-60,270])box(x,-65,377,16,349,20);
  // Bed moves down in Z as the part grows; nozzle plane stays on the XY gantry.
- box(-12,-12,drop-12,244,239,12,['#26313b','#141b22','#414b54']);
+ for(let x of [-23,243]){box(x,240,-30,6,6,315,['#8398a7','#415665','#b4c3ce']);box(x-5,233,drop-35,16,19,30,['#425361','#26333e','#647889']);}box(-12,-12,drop-12,244,239,12,['#26313b','#141b22','#414b54']);
  poly([[0,0,drop],[220,0,drop],[220,215,drop],[0,215,drop]],'#343b42','#b7c5cf');
  for(let i=0;i<=220;i+=10)line([i,0,drop+.01],[i,215,drop+.01],i%50?'#72808a45':'#9baab36b',.65);
  for(let i=0;i<=215;i+=10)line([0,i,drop+.01],[220,i,drop+.01],i%50?'#72808a45':'#9baab36b',.65);
@@ -2149,7 +2149,7 @@ function vpDraw(){
   if(!vp.cache||vp.cache.width!==w||vp.cache.height!==h||vp.drawn>q.index){vp.cache=canvasOf(w,h);vp.drawn=0;}
   let x=vp.cache.getContext('2d');x.lineCap='round';x.lineJoin='round';
   for(let i=vp.drawn;i<q.index;i++){let m=vp.path.moves[i];if(!m.extrude)continue;line(m.a,m.b,'#b8c5ce',Math.max(.65,k*.44),x);}
-  vp.drawn=q.index;ctx.drawImage(vp.cache,0,-.86*drop*k);
+  vp.drawn=q.index;ctx.drawImage(vp.cache,0,-P.vertical*drop*k);
   let m=vp.path.moves[q.index];if(m?.extrude&&q.f>0){let a=m.a.map((v,i)=>v+(i===2?drop:0)),b=q.p.map((v,i)=>v+(i===2?drop:0));line(a,b,'#eef5fa',Math.max(.8,k*.44));}
  }
  // XY rails and moving direct-drive head; nozzle position follows G-code.
@@ -2165,7 +2165,7 @@ function vpDraw(){
  for(let x of [-60,270])box(x,-65,-35,16,16,432);
  let p=project([-43,-66,386]);ctx.fillStyle='#e3ebf2';ctx.textAlign='left';ctx.font='bold '+Math.max(12,k*12)+'px system-ui';ctx.fillText('CREALITY',p[0],p[1]);
  $('vpLayer').textContent='Z '+Math.max(0,z).toFixed(2)+' mm'+(vp.path?' · '+vp.path.layers.length+' capes':'');
- let percent=vp.path?Math.round(vp.frame/vp.path.total*100):0;$('vpPercent').textContent=percent+'%';$('vpSeek').value=percent*10;
+ let progress=vp.path?vp.frame/vp.path.total:0,percent=Math.round(progress*100);$('vpPercent').textContent=percent+'%';$('vpSeek').value=Math.round(progress*1000);
 }
 function vpResize(){if(!vp.open)return;let c=$('vpCanvas'),r=c.getBoundingClientRect?.(),w=Math.max(320,Math.round((r?.width||800)*Math.min(2,devicePixelRatio||1))),h=Math.max(240,Math.round((r?.height||600)*Math.min(2,devicePixelRatio||1))),f=Math.min(1,1400/Math.max(w,h));c.width=Math.round(w*f);c.height=Math.round(h*f);vp.cache=null;vp.drawn=0;vpDraw();}
 function vpStop(){vp.running=false;if(vp.raf)cancelAnimationFrame(vp.raf);vp.raf=0;vp.last=0;$('vpPause').textContent='▶ Continuar';}
@@ -2180,19 +2180,19 @@ function vpCurrent(){
  else {try{vpSetSource({name:fileName('stl',!usbApproved()),blob:new Blob([stlBytes(model)],{type:'application/octet-stream'}),type:'stl'});vpStatus('STL del projecte actual. Es laminarà amb el perfil K2 SE abans de simular; no es modifica el projecte.');}catch(e){vpStatus(e.message);}}
 }
 async function vpImport(file){
- if(!file)return;try{
+ if(!file)return;let serial=++vp.serial;vpStop();vp.loading=true;vpControls();try{
  if(file.size>50000000||file.size<1)throw Error('Mida d’arxiu no admesa (màxim 50 MB).');
  if(/\.stl$/i.test(file.name)){
   if(file.size>17500084)throw Error('STL massa gran.');
   let bytes=await file.arrayBuffer(),m;
   try{m=readSTLBinary(bytes);}catch(e){let text=new TextDecoder().decode(bytes);if(!/^\s*solid\b/i.test(text))throw e;let v=[],f=[];for(let a of text.matchAll(/\bvertex\s+([+-]?[\d.eE+-]+)\s+([+-]?[\d.eE+-]+)\s+([+-]?[\d.eE+-]+)/gi)){let p=a.slice(1).map(Number);if(p.some(x=>!Number.isFinite(x)))throw Error('STL de text incorrecte.');v.push(p);if(v.length%3===0)f.push([v.length-3,v.length-2,v.length-1]);}m={v,f};if(!valid(m)||f.length*3!==v.length)throw Error('STL de text no és una malla tancada d’una sola peça.');}
-  vpSetSource({name:file.name,blob:new Blob([stlBytes(m)],{type:'application/octet-stream'}),type:'stl'});vpStatus('STL verificat. Selecciona material i prem Imprimir (simulació).');
+  if(serial!==vp.serial||!vp.open)return;vpSetSource({name:file.name,blob:new Blob([stlBytes(m)],{type:'application/octet-stream'}),type:'stl'});vpStatus('STL verificat. Selecciona material i prem Imprimir (simulació).');
  }else if(/\.(gcode|gco)$/i.test(file.name)){vpSetSource({name:file.name,blob:file,type:'gcode'});vpStatus('G-code carregat per inspecció virtual; no se n’ha verificat la compatibilitat física.');}
  else throw Error('Format admès: STL o G-code.');
- }catch(e){vpStatus('No s’ha carregat: '+e.message);}
+ }catch(e){if(serial===vp.serial)vpStatus('No s’ha carregat: '+e.message);}finally{if(serial===vp.serial){vp.loading=false;vpControls();}}
 }
 function vpTick(t){if(!vp.running||!vp.path)return;let dt=vp.last?Math.min(100,t-vp.last):16;vp.last=t;vp.frame=Math.min(vp.path.total,vp.frame+dt/1000*vp.path.total/Number($('vpSpeed').value||45));vpDraw();if(vp.frame>=vp.path.total){vpStop();vpStatus('Simulació acabada. '+vpDescription(vp.path));return;}vp.raf=requestAnimationFrame(vpTick);}
-function vpRun(){if(!vp.path)return;if(vp.frame>=vp.path.total){vp.frame=0;vp.cache=null;vp.drawn=0;}vp.running=true;vp.last=0;$('vpPause').textContent='Ⅱ Pausa';vp.raf=requestAnimationFrame(vpTick);}
+function vpRun(){if(!vp.path)return;if(vp.frame>=vp.path.total){vp.frame=0;vp.cache=null;vp.drawn=0;}if(vp.running)return;vp.running=true;vp.last=0;$('vpPause').textContent='Ⅱ Pausa';vp.raf=requestAnimationFrame(vpTick);}
 function vpDescription(q){return (q.clipped?q.clipped+' moviments d’extrusió fora del volum útil. NO imprimeixis aquest arxiu sense revisar-lo. ':'')+(q.unsupported.length?'Ordres no representades: '+q.unsupported.join(', ')+'. ':'')+'Trajectòries llegides: '+q.moves.length.toLocaleString('ca-ES')+' · '+q.layers.length+' alçades d’extrusió. No és una certificació d’impressió.';}
 async function vpPrint(){
  if(!vp.source||vp.loading)return;vpStop();let serial=++vp.serial,src=vp.source;vp.loading=true;vpControls();vpStatus('Preparant la simulació…');
