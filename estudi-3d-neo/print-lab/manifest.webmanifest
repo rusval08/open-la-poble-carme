@@ -1,0 +1,19 @@
+{
+  "id": "/print-lab/",
+  "name": "Print Lab Pro · 3D Electrònica",
+  "short_name": "Print Lab Pro",
+  "lang": "ca",
+  "start_url": "/print-lab/",
+  "scope": "/print-lab/",
+  "display": "standalone",
+  "background_color": "#0b1626",
+  "theme_color": "#0b1626",
+  "icons": [
+    {
+      "src": "./app-icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
