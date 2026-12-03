@@ -1,4 +1,7 @@
 import http from 'node:http';
+import * as fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
 import {timingSafeEqual,createHash,randomBytes} from 'node:crypto';
 const origin='https://estudi-3d-pro-neo.onrender.com';
 const point={type:'object',properties:{x:{type:'number'},y:{type:'number'}},required:['x','y'],additionalProperties:false};
@@ -18,11 +21,42 @@ function pruneTransfers(){let now=Date.now();for(let [id,x] of transfers)if(x.ex
 setInterval(pruneTransfers,30000).unref();
 function transferBytes(){pruneTransfers();return [...transfers.values()].reduce((n,x)=>n+x.bytes.length,0);}
 
+// Private encrypted file relay. No plaintext names or file contents are stored.
+const syncRoot=process.env.PRINTLAB_SYNC_DIR||path.join(os.tmpdir(),'printlab-sync-v1');
+const syncFileLimit=40*1024*1024,syncFolderLimit=128*1024*1024,syncTotalLimit=256*1024*1024;
+let syncWriteBusy=false;
+async function syncEntries(dir){try{return (await fs.readdir(dir,{withFileTypes:true})).filter(x=>x.isFile()&&/^[a-f0-9]{64}$/.test(x.name));}catch(e){if(e.code==='ENOENT')return [];throw e;}}
+async function syncSize(dir){let sum=0;for(let x of await syncEntries(dir))sum+=(await fs.stat(path.join(dir,x.name))).size;return sum;}
+async function syncTotal(){let sum=0;try{for(let x of await fs.readdir(syncRoot,{withFileTypes:true}))if(x.isDirectory()&&/^[a-f0-9]{64}$/.test(x.name))sum+=await syncSize(path.join(syncRoot,x.name));}catch(e){if(e.code!=='ENOENT')throw e;}return sum;}
+async function syncRoute(req,res,route,send){
+ if(req.headers.origin!==origin)return send(403,{error:'Origen no permès'});
+ let key=String(req.headers['x-printlab-sync']||'');if(!/^[a-f0-9]{64}$/.test(key))return send(401,{error:'Cal vincular els dispositius.'});
+ let dir=path.join(syncRoot,createHash('sha256').update(key).digest('hex')),match=route.pathname.match(/^\/sync\/files(?:\/([a-f0-9]{64}))?$/),id=match?.[1];
+ if(!match)return send(404,{error:'Ruta no vàlida'});
+ try{
+  if(req.method==='GET'&&!id){let items=[];for(let x of await syncEntries(dir)){let st=await fs.stat(path.join(dir,x.name));items.push({id:x.name,size:st.size});}return send(200,{items,persistent:!!process.env.PRINTLAB_SYNC_DIR,limit:syncFolderLimit});}
+  if(req.method==='GET'&&id){let bytes;try{bytes=await fs.readFile(path.join(dir,id));}catch(e){if(e.code==='ENOENT')return send(404,{error:'Fitxer no disponible'});throw e;}res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':bytes.length,'X-Content-Type-Options':'nosniff'});return res.end(bytes);}
+  if(req.method==='POST'&&id){
+   let n=Number(req.headers['content-length']);if(!Number.isSafeInteger(n)||n<40||n>syncFileLimit)return send(413,{error:'Fitxer superior a 40 MB o mida incorrecta'});
+   if(syncWriteBusy)return send(429,{error:'Sincronització ocupada, es reintentarà'});
+   syncWriteBusy=true;let tmp=null;
+   try{await fs.mkdir(dir,{recursive:true,mode:0o700});let target=path.join(dir,id);
+    try{await fs.access(target);return send(200,{ok:true});}catch(e){if(e.code!=='ENOENT')throw e;}
+    if(await syncSize(dir)+n>syncFolderLimit||await syncTotal()+n>syncTotalLimit)return send(507,{error:'Espai temporal de sincronització ple. Les còpies locals es conserven.'});
+    tmp=path.join(dir,'.'+randomBytes(16).toString('hex'));let handle=await fs.open(tmp,'wx',0o600),size=0;
+    try{req.setTimeout(30000,()=>req.destroy());for await(let c of req){size+=c.length;if(size>n)throw Error('Mida incorrecta');await handle.writeFile(c);}if(size!==n)throw Error('Transferència incompleta');}finally{await handle.close();}
+    await fs.rename(tmp,target);tmp=null;return send(200,{ok:true});
+   }finally{if(tmp)await fs.unlink(tmp).catch(()=>{});syncWriteBusy=false;}
+  }
+  return send(405,{error:'Operació no admesa'});
+ }catch(e){if(!res.headersSent&&!res.destroyed)return send(500,{error:'Sincronització interrompuda. Es conserva la còpia local.'});}
+}
 http.createServer(async(req,res)=>{
- res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type, X-CAD-Token');res.setHeader('Cache-Control','no-store');
+ res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type, X-CAD-Token, X-PrintLab-Sync');res.setHeader('Cache-Control','no-store');
  const send=(status,body)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(body));};
  if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
  const route=new URL(req.url,'http://localhost');
+ if(route.pathname.startsWith('/sync/'))return await syncRoute(req,res,route,send);
  if(req.method==='GET'&&/^\/download\/[a-f0-9]{64}$/.test(route.pathname)){
   pruneTransfers();let x=transfers.get(route.pathname.split('/').pop());if(!x)return send(404,{error:'Enllaç caducat. Torna a preparar el fitxer.'});
   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="'+x.name+'"','Content-Length':x.bytes.length,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});return res.end(x.bytes);
