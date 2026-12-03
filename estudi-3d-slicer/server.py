@@ -12,7 +12,8 @@ import hashlib, secrets
 JOBS={}
 JOB_KEYS={}
 JOB_LOCK=threading.Lock()
-JOB_TTL=1800
+JOB_TTL=3600
+SLICE_TIMEOUT=300
 JOB_BUDGET=64*1024*1024
 # Official profiles from CrealityOfficial/CrealityPrint tag v7.3.0, inheritance resolved.
 # Retain vendor macros and machine/material settings, do not synthesize G-code.
@@ -81,10 +82,10 @@ def slice_file(data,material,support):
         settings=str(p/'machine.json')+';'+str(p/'process.json')
         args=['xvfb-run','-a',str(ROOT/'AppRun'),'--cli','--slice','0','--outputdir',str(out),'--load-settings',settings,'--load-filaments',str(p/'filament.json'),'--need-gcode-file',str(p/'part.stl')]
         try:
-            r=subprocess.run(args,cwd=p,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=100)
+            r=subprocess.run(args,cwd=p,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=SLICE_TIMEOUT)
         except subprocess.TimeoutExpired as e:
             print('Slicer timeout', (e.stdout or b'')[-4000:].decode(errors='replace'), flush=True)
-            raise RuntimeError('Temps límit del laminador')
+            raise RuntimeError('El laminador ha superat el límit de 5 minuts. Redueix el nombre de peces per placa o lamina l’STL amb Creality Print.')
         if r.returncode: print('Slicer exit',r.returncode,r.stdout[-1800:].decode(errors='replace'),flush=True);raise RuntimeError('El laminador ha rebutjat la peça')
         return get_gcode(out)
 
@@ -149,8 +150,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204);self.headers_common();self.end_headers()
     def do_GET(self):
-        if self.path=='/health': return self.send_json(200,{**STATUS,'jobs':True})
-        match=re.fullmatch(r'/jobs/([a-f0-9]{64})(/file)?',urlparse(self.path).path)
+        if self.path=='/health': return self.send_json(200,{**STATUS,'jobs':True,'jobTtlSeconds':JOB_TTL,'sliceTimeoutSeconds':SLICE_TIMEOUT})
+        match=re.fullmatch(r'/jobs/([a-f0-9]{64})(/file|/zip)?',urlparse(self.path).path)
         if not match: return self.send_json(404,{'error':'No disponible'})
         with JOB_LOCK:
             prune_jobs()
@@ -162,8 +163,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if b is not None: info['size']=len(b)
         if not match[2]: return self.send_json(200,info)
         if state!='ready': return self.send_json(409,info)
+        content_type='application/octet-stream'; filename='peca-k2-se.gcode'
+        if match[2]=='/zip':
+            import io
+            buf=io.BytesIO()
+            with zipfile.ZipFile(buf,'w',compression=zipfile.ZIP_DEFLATED) as z: z.writestr(filename,b)
+            b=buf.getvalue();content_type='application/zip';filename='peca-k2-se.zip'
         try:
-            self.send_response(200);self.headers_common();self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Disposition','attachment; filename="peca-k2-se.gcode"');self.send_header('Content-Length',str(len(b)));self.send_header('Referrer-Policy','no-referrer');self.end_headers();self.wfile.write(b)
+            self.send_response(200);self.headers_common();self.send_header('Content-Type',content_type);self.send_header('Content-Disposition','attachment; filename="'+filename+'"');self.send_header('Content-Length',str(len(b)));self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.end_headers();self.wfile.write(b)
         except (BrokenPipeError,ConnectionResetError): pass
     def do_POST(self):
         if urlparse(self.path).path not in ('/slice','/jobs'): return self.send_json(404,{'error':'No disponible'})
