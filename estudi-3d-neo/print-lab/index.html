@@ -1210,16 +1210,20 @@ function markSurface(m){
 }
 function markCapMesh(base,marks){
  if(!marks.length)return base;let surf=markSurface(base),{z,flat,outer,holes}=surf,groups=marks.flatMap(m=>markWorld(m).map(g=>({...g,depth:m.depth,effect:m.effect})));
- let check=[outer,...holes,...groups.map(g=>g.outer)];validLoops(check);
+ // Nested logo elements may sit inside a frame or letter counter, but not inside solid ink.
+ let owners=groups.map((g,i)=>{let candidates=[];for(let j=0;j<groups.length;j++){if(i===j)continue;for(let k=0;k<groups[j].holes.length;k++){let L=groups[j].holes[k];if(g.outer.every(p=>markInside(p,L)))candidates.push({j,k,area:Math.abs(markArea(L))});}}return candidates.sort((a,b)=>a.area-b.area)[0]||null;});
+ let children=(j,k)=>groups.filter((_,i)=>owners[i]?.j===j&&owners[i]?.k===k).map(g=>g.outer);
+ let check=[outer,...holes,...groups.filter((_,i)=>!owners[i]).map(g=>g.outer)];validLoops(check);
+ for(let [i,g] of groups.entries())for(let [k,h] of g.holes.entries())validLoops([h,...children(i,k)]);
  // Require each printed mark clear of existing openings and boundaries.
  function distance(p,L){let d=Infinity;for(let i=0;i<L.length;i++){let a=L[i],b=L[(i+1)%L.length],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));d=Math.min(d,Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy));}return d;}
- for(let i=0;i<groups.length;i++){let g=groups[i];validLoops([g.outer,...g.holes]);for(let L of [outer,...holes,...groups.filter((_,j)=>i!==j).map(g=>g.outer)])if(g.outer.some(p=>distance(p,L)<.15)||L.some(p=>distance(p,g.outer)<.15))throw Error('La marca toca una vora, un forat o una altra marca. Mou-la o redueix-la.');}
+ for(let i=0;i<groups.length;i++){let g=groups[i];validLoops([g.outer,...g.holes]);for(let L of [outer,...holes,...groups.filter((_,j)=>i!==j).flatMap(g=>[g.outer,...g.holes])])if(g.outer.some(p=>distance(p,L)<.15)||L.some(p=>distance(p,g.outer)<.15))throw Error('La marca toca una vora, un forat o una altra marca. Mou-la o redueix-la.');}
  // Conservative engraving limit: do not cut through the next lower geometric level.
- let below=base.v.map(p=>p[2]).filter(v=>v<z-1e-6),available=z-Math.max(...below);if(groups.some(g=>g.effect==='cut'&&g.depth>available-.4))throw Error('Gravat massa profund per a aquesta cara: deixa almenys 0,4 mm de material.');
+ let below=base.v.reduce((n,p)=>p[2]<z-1e-6?Math.max(n,p[2]):n,-Infinity),available=z-below;if(groups.some(g=>g.effect==='cut'&&g.depth>available-.4))throw Error('Gravat massa profund per a aquesta cara: deixa almenys 0,4 mm de material.');
  let out={v:base.v.map(p=>p.slice()),f:base.f.filter(f=>!flat(f)).map(f=>f.slice())};
- function append(m,pred,shift,reverse=false){let off=out.v.length;out.v.push(...m.v.map(p=>[p[0],p[1],p[2]+shift]));for(let f of m.f)if(pred(f.map(i=>m.v[i])))out.f.push((reverse?[f[0],f[2],f[1]]:f).map(i=>i+off));}
+ function append(m,pred,shift,reverse=false){let ids=new Map();for(let f of m.f)if(pred(f.map(i=>m.v[i])))out.f.push((reverse?[f[0],f[2],f[1]]:f).map(i=>{if(!ids.has(i)){ids.set(i,out.v.length);let p=m.v[i];out.v.push([p[0],p[1],p[2]+shift]);}return ids.get(i);}));}
  let at=(p,h)=>p.every(v=>Math.abs(v[2]-h)<1e-7),cap=L=>append(cadTriangulate(L,1),p=>at(p,1),z-1);
- cap(check);for(let g of groups){for(let h of g.holes)cap([h]);let m=cadTriangulate([g.outer,...g.holes],g.depth);if(g.effect==='raise')append(m,p=>!at(p,0),z);else append(m,p=>!at(p,g.depth),z-g.depth,true);}
+ cap(check);for(let [i,g] of groups.entries()){for(let [k,h] of g.holes.entries())cap([h,...children(i,k)]);let m=cadTriangulate([g.outer,...g.holes],g.depth);if(g.effect==='raise')append(m,p=>!at(p,0),z);else append(m,p=>!at(p,g.depth),z-g.depth,true);}
  if(!valid(out))throw Error('La marca no ha produït una malla tancada. Prova una altra mida, posició o cara.');return out;
 }
 function markFlip(m){return {v:m.v.map(p=>[p[0],p[1],-p[2]]),f:m.f.map(f=>[f[0],f[2],f[1]])};}
@@ -1233,9 +1237,10 @@ markOptions('markSymbol',markSymbols);markOptions('markFrame',markFrames);markOp
 function markRaster(){
  let c=canvasOf(700,300),x=c.getContext('2d',{willReadFrequently:true}),txt=$('markText').value.trim(),sym=markSymbols.find(a=>a[0]===$('markSymbol').value)||markSymbols[0],frame=$('markFrame').value,font=$('markFont').value;
  x.fillStyle='#000';x.strokeStyle='#000';x.lineWidth=8;x.lineJoin='round';x.lineCap='round';x.textAlign='center';x.textBaseline='middle';
- if(markImageCanvas){let f=Math.min(410/markImageCanvas.width,200/markImageCanvas.height);x.drawImage(markImageCanvas,350-markImageCanvas.width*f/2,txt?30:150-markImageCanvas.height*f/2,markImageCanvas.width*f,markImageCanvas.height*f);}
- else if(sym[2]){x.font='bold 105px Arial, sans-serif';x.fillText(sym[2],350,txt?88:150);}
- if(txt){x.font='bold 76px "'+font.replace(/"/g,'')+'", sans-serif';let width=x.measureText(txt).width;if(width>570)x.font='bold '+Math.floor(76*570/width)+'px "'+font.replace(/"/g,'')+'", sans-serif';x.fillText(txt,350,markImageCanvas||sym[2]?235:150);}
+ let tight=['circle','diamond'].includes(frame),small=tight?155:frame==='shield'?240:frame==='hex'?430:570,hasIcon=!!(markImageCanvas||sym[2]);
+ if(markImageCanvas){let f=Math.min((tight?130:410)/markImageCanvas.width,(txt?100:180)/markImageCanvas.height);x.drawImage(markImageCanvas,350-markImageCanvas.width*f/2,(txt?96:150)-markImageCanvas.height*f/2,markImageCanvas.width*f,markImageCanvas.height*f);}
+ else if(sym[2]){x.font='bold '+(tight?70:96)+'px Arial, sans-serif';x.fillText(sym[2],350,txt?96:150);}
+ if(txt){let fs=tight?48:64;x.font='bold '+fs+'px "'+font.replace(/"/g,'')+'", sans-serif';let width=x.measureText(txt).width;if(width>small)x.font='bold '+Math.max(12,Math.floor(fs*small/width))+'px "'+font.replace(/"/g,'')+'", sans-serif';x.fillText(txt,350,hasIcon?(tight?198:215):150);}
  if(!txt&&!markImageCanvas&&!sym[2])throw Error('Escriu un nom, tria un símbol o importa un logo.');
  function poly(P){x.beginPath();P.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.stroke();}
  if(frame==='rect'||frame==='double'){x.strokeRect(22,12,656,276);if(frame==='double')x.strokeRect(35,25,630,250);}
