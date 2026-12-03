@@ -13,7 +13,7 @@ JOBS={}
 JOB_KEYS={}
 JOB_LOCK=threading.Lock()
 JOB_TTL=3600
-SLICE_TIMEOUT=300
+SLICE_TIMEOUT=None
 JOB_BUDGET=64*1024*1024
 # Official profiles from CrealityOfficial/CrealityPrint tag v7.3.0, inheritance resolved.
 # Retain vendor macros and machine/material settings, do not synthesize G-code.
@@ -81,11 +81,8 @@ def slice_file(data,material,support):
             (p/(name+'.json')).write_text(json.dumps(obj))
         settings=str(p/'machine.json')+';'+str(p/'process.json')
         args=['xvfb-run','-a',str(ROOT/'AppRun'),'--cli','--slice','0','--outputdir',str(out),'--load-settings',settings,'--load-filaments',str(p/'filament.json'),'--need-gcode-file',str(p/'part.stl')]
-        try:
-            r=subprocess.run(args,cwd=p,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=SLICE_TIMEOUT)
-        except subprocess.TimeoutExpired as e:
-            print('Slicer timeout', (e.stdout or b'')[-4000:].decode(errors='replace'), flush=True)
-            raise RuntimeError('El laminador ha superat el límit de 5 minuts. Redueix el nombre de peces per placa o lamina l’STL amb Creality Print.')
+        # No wall-clock deadline: complex plates may take arbitrarily long.
+        r=subprocess.run(args,cwd=p,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=None)
         if r.returncode: print('Slicer exit',r.returncode,r.stdout[-1800:].decode(errors='replace'),flush=True);raise RuntimeError('El laminador ha rebutjat la peça')
         return get_gcode(out)
 
