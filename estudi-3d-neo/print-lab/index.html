@@ -1947,7 +1947,7 @@ function designPackCurrent(){return designPack&&designPack.model===model&&design
 function designPackMessage(t){$('designPackStatus').textContent=t;$('designPackExportStatus').textContent=t;}
 function designPackUI(){
  let eligible=designPackEligible(),p=designPackCurrent();
- $('designPackExport').hidden=!eligible;$('designPackRetry').hidden=!eligible||!!p;$('designPackDownload').hidden=!p;
+ $('designPackExport').hidden=!eligible;$('designPackRetry').hidden=!eligible||!!p?.complete;$('designPackDownload').hidden=!p;
  for(let id of ['designPackExport','designPackRetry','designPackDownload','designMaterial','designSupport'])$(id).disabled=busy||designPackBusy;
  $('designPackExport').textContent=p?(p.complete?'↓ Descarregar disseny complet (ZIP)':'↓ Descarregar STL i cotes / reintentar G-code'):'↓ Preparar disseny complet (ZIP)';
  if(!eligible&&!designPackBusy)designPackMessage('');
@@ -1977,7 +1977,7 @@ async function prepareDesignPack(){
   designPack=entry;let stored=await folderRemember(zip,entry.name);if(!same())return;
   designPackMessage((complete?'✓ Disseny complet: G-code + STL + 3 plànols + cotes.':'STL i cotes preparats. G-code pendent: '+$('autoPrintStatus').textContent)+(stored?' ZIP desat a la carpeta local.':' ZIP preparat, però no s’ha pogut guardar a la carpeta local. Descarrega’l.'));
  }catch(e){if(same())designPackMessage('No s’ha pogut preparar: '+e.message);}
- finally{designPackBusy=false;designPackUI();}
+ finally{designPackBusy=false;sync();}
 }
 $('designPackRetry').onclick=prepareDesignPack;
 $('designPackDownload').onclick=()=>{let p=designPackCurrent();if(p)openSafeDownload(p.blob,p.name);};
