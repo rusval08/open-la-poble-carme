@@ -1628,14 +1628,15 @@ function rectLoop(r,W,H,preview=false){
  if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)throw Error('Falten cotes del buit rectangular.');
  return [[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
 }
+function rectFieldEdit(i,a){if(holeEditLocked())return false;try{for(let [k,v] of Object.entries(a)){if(k!=='type'&&v!==null&&(!Number.isFinite(v)||v<(['x','y'].includes(k)?0:.01)))throw Error('Cota no vàlida.');}let old=snapshot(),r={...old.rects[i],...a};if(r.type==='pocket'&&Number.isFinite(r.depth)&&r.depth>old.d[2]-.4+1e-8)throw Error('El rebaix ha de conservar 0,4 mm de fons.');let q=editCAD({type:'rect',i,key:'rect'+i,label:'Buit rectangular '+(i+1)},a),expected=holePreflight(q);if(model&&!previewOnly&&!expected)throw Error('Completa les cotes abans de modificar una peça validada.');return holeCommit(q,old,i,false,expected,'rect');}catch(e){holeEditMessage('Canvi no aplicat: '+e.message);status(e.message);return false;}}
 function rectUI(){
  let e=$('rectFields');e.replaceChildren();
  rects.forEach((r,i)=>{
   let wrap=document.createElement('div');wrap.className='panel';wrap.style.marginBottom='6px';let title=document.createElement('b');title.textContent='Buit rectangular '+(i+1);wrap.append(title);
-  let sel=document.createElement('select');for(let [v,t] of [['pending','Tipus pendent de confirmar'],['through','Forat passant'],['pocket','Rebaix cec superior']]){let o=document.createElement('option');o.value=v;o.textContent=t;sel.append(o);}sel.value=r.type;sel.onchange=()=>{r.type=sel.value;rectUI();invalidate();autoBuild();};wrap.append(sel);
+  let sel=document.createElement('select');for(let [v,t] of [['pending','Tipus pendent de confirmar'],['through','Forat passant'],['pocket','Rebaix cec superior']]){let o=document.createElement('option');o.value=v;o.textContent=t;sel.append(o);}sel.value=r.type;sel.onchange=()=>{let type=sel.value,z=dims()[2],depth=type==='pocket'?(r.depth??Math.min(1,z-.4)):null;if(!rectFieldEdit(i,{type,depth}))sel.value=r.type;};wrap.append(sel);
   let fields=document.createElement('div');fields.className='params';
   for(let [k,t] of [['x','X inferior esquerra'],['y','Y inferior esquerra'],['w','Amplada'],['h','Alçada'],...(r.type==='pocket'?[['depth','Profunditat Z']]:[])]){
-   let l=document.createElement('label'),inp=document.createElement('input');l.textContent=t+' (mm)';inp.type='number';inp.step='.01';inp.min=k==='x'||k==='y'?'0':'.01';inp.value=r[k]??'';inp.oninput=()=>{r[k]=inp.value===''?null:Number(inp.value);invalidate();};inp.onchange=()=>autoBuild();l.append(inp);fields.append(l);
+   let l=document.createElement('label'),inp=document.createElement('input');l.textContent=t+' (mm)';inp.type='number';inp.step='.01';inp.min=k==='x'||k==='y'?'0':'.01';inp.value=r[k]??'';inp.onchange=()=>{if(!rectFieldEdit(i,{[k]:inp.value===''?null:Number(inp.value)}))inp.value=r[k]??'';};l.append(inp);fields.append(l);
   }wrap.append(fields);
   let edit=document.createElement('button');edit.type='button';edit.textContent='↔ Moure / redimensionar rectangle';edit.onclick=()=>openVoidEditor('rect',i);wrap.append(edit);let note=document.createElement('p');note.className='notice';note.textContent='Posició i mides de la foto: només previsualització fins a confirmar les cotes escrites.';wrap.append(note);
   let del=document.createElement('button');del.textContent='Eliminar rectangle';del.onclick=()=>{resetPointDims();rects.splice(i,1);rectUI();invalidate();drawSource();autoBuild();};wrap.append(del);e.append(wrap);
