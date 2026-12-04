@@ -2875,7 +2875,7 @@ function resizeLogoCAD(width,thick,recover=false,finish=$('imageRefMode').value,
  clearTimeout(imageRefTimer);clearTimeout(imageRefPreviewTimer);imageRefTimer=imageRefPreviewTimer=0;
  clearPrintWorkspace();invalidate();$('imageRefMode').value=finish;$('imageRefWidth').value=p.w;$('imageRefThick').value=p.z;$('imageRefDepth').value=p.depth;
  $('X').value=g.W;$('Y').value=g.H;$('Z').value=g.Z;writeOutline(g.outer.map(([x,y])=>[x/g.W,y/g.H]));holes=cp(g.holes);polygons=g.polys.map(L=>L.map(([x,y])=>[x/g.W,y/g.H]));rects=[];surfaceMarks=validateSurfaceMarks(q.marks);markBaseMesh=g.m;m=orientedModel(m);model=m;autoGeometry=m;surfaceCache=null;directStack=[];directSource=[];directAck=false;directMarks=[];directHistory=['Logo redimensionat · '+g.W.toFixed(2)+' × '+g.H.toFixed(2)+' × '+g.Z.toFixed(2)+' mm'];directSel=null;$('directEditor').hidden=true;
- imageRefPending=false;imageRefCandidateCache={data:imageRefData,key:imageRefKey(),q};imageRefMesh=m;
+ imageRefPending=false;imageRefCandidateCache={data:imageRefData,key:imageRefKey(),q};imageRefMesh=q.m||q.g.m;
  if(!projectId){projectId=projectIdentifier();projectCreated=Date.now();}$('projectName').value=title;
  imageRefProjectRef={id:projectId,model,record:{image:sourceImage(imageRefSource),label:imageRefLabel,fields:Object.fromEntries(['imageRefWidth','imageRefThick','imageRefDepth','imageRefMode','imageRefTitle','imageRefCleanup','imageRefThreshold'].map(k=>[k,$(k).value])),invert:$('imageRefInvert').checked}};
  holeUI();drawModel();$('modelInfo').textContent=bounds(m.v).d.map(x=>Number(x.toFixed(3))).join(' × ')+' mm';$('geometryInfo').textContent='Logo redimensionat · malla validada.';startGeometryMovie(m);imageRefDrawPlan();
