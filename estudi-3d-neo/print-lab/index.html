@@ -2330,7 +2330,7 @@ async function imageRefDecode(f){
  let img=null,url=null;try{if(typeof createImageBitmap==='function'){try{img=await createImageBitmap(f);}catch{}}
  if(!img){url=URL.createObjectURL(f);img=new Image();img.src=url;await img.decode();}
  let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;if(!w||!h)throw Error('Imatge buida.');
- let k=Math.min(1,960/Math.max(w,h)),c=canvasOf(Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)));c.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,c.width,c.height);return c;
+ let k=Math.min(1,1600/Math.max(w,h)),c=canvasOf(Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)));c.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,c.width,c.height);return c;
  }finally{if(url)URL.revokeObjectURL(url);if(img&&typeof img.close==='function')img.close();}
 }
 function imageRefMask(source,threshold,invert){
@@ -2364,7 +2364,7 @@ async function startBlankProject(){
 function imageRefRefresh(){
  clearTimeout(imageRefTimer);imageRefTimer=0;imageRefRawData=null;imageRefData=null;imageRefCleanupNote='';clearImagePlan('Detectant la geometria de la imatge…');imageRefClear3D('Detectant la geometria de la imatge…');if(!imageRefSource)return;
  try{imageRefRawData=imageRefMask(imageRefSource,Number($('imageRefThreshold').value),$('imageRefInvert').checked);imageRefSelectData();imageRefDrawPlan();
- if(!imageRefMesh&&$('imageRefMode').value==='stand'&&!$('imageRefInvert').checked){let badge=imageRefOutlinedBadge(imageRefRawData);if(badge){$('imageRefMode').value='trim';imageRefSelectData();imageRefDrawPlan();}}
+ if(!imageRefMesh&&$('imageRefMode').value==='stand'&&!$('imageRefInvert').checked){let badge=imageRefFindBadge(imageRefSource,Number($('imageRefThreshold').value),imageRefRawData);if(badge){$('imageRefMode').value='trim';imageRefSelectData();imageRefDrawPlan();}}
  if(imageRefMesh&&imageRefCleanupNote)$('imageRefStatus').textContent=imageRefCleanupNote+' Revisa les lletres i els buits abans de fabricar. Els tons de la vista 3D només destaquen els nivells de profunditat.';else if(imageRefMesh)$('imageRefStatus').textContent='✓ Contorns, plànol i 3D a la base K2 SE preparats.';
  }catch(e){let c=$('imageRefVector'),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);$('imageRefStatus').textContent=e.message+' Prova una imatge més neta o un altre llindar.';clearImagePlan('No hi ha un contorn vàlid per acotar.');imageRefClear3D('No es pot generar un 3D fiable: '+e.message);imageRefExportUI();}
 }
@@ -2393,11 +2393,17 @@ function imageRefOutlinedBadge(raw){
  return {...raw,trim:{outer,parts,sewing,openings,outlined:true},groups:[{outer,holes:openings}]};
 }
 
+function imageRefFindBadge(source,threshold,raw=null){
+ for(let level of [...new Set([threshold,175,190,210])]){
+  try{let q=level===threshold&&raw?raw:imageRefMask(source,level,false),badge=imageRefOutlinedBadge(q);if(badge){badge.trim.threshold=level;return badge;}}catch{}
+ }
+ return null;
+}
 function imageRefTrimData(source,threshold){
  // Detect the outline separately from the artwork, so a white border is not lost.
  const area=L=>Math.abs(markArea(L)),bb=L=>bounds(L.map(p=>[...p,0])),inside=(a,b)=>a.every(p=>markInside(p,b));
  const list=q=>imageRefLoops(q).map(L=>({L,a:area(L),b:bb(L),parent:null})).sort((a,b)=>b.a-a.a);
- let raw=imageRefMask(source,Math.max(90,Math.min(175,threshold)),false),outlined=imageRefOutlinedBadge(raw);if(outlined)return outlined;let dark=list(raw);
+ let raw=imageRefMask(source,Math.max(90,Math.min(175,threshold)),false),outlined=imageRefFindBadge(source,threshold,threshold===Math.max(90,Math.min(175,threshold))?raw:null);if(outlined)return outlined;let dark=list(raw);
  let panel=dark.find(o=>o.a>source.width*source.height*.12&&o.a/(o.b.d[0]*o.b.d[1])<.97);
  if(!panel)throw Error('No es detecta un logo tancat. Utilitza una imatge amb un fons clar i un contorn definit.');
  let outer=null;
@@ -2503,7 +2509,7 @@ function imageRefVector(q,tol=.35,original=null){
 function imageRefPaintVector(){let c=$('imageRefVector'),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);if(!imageRefData)return;let groups=imageRefData.groups,b=bounds(groups.flatMap(g=>g.outer.map(p=>[...p,0]))),k=Math.min((c.width-24)/b.d[0],(c.height-24)/b.d[1]);markPaint(x,groups,a=>c.width/2+a*k,b=>c.height/2-b*k,'#152c40');if(imageRefData.trim){let t=imageRefData.trim;markPaint(x,t.parts,a=>c.width/2+a*k,b=>c.height/2-b*k,'#9db2c5');for(let h of t.sewing){x.fillStyle='#fff';x.beginPath();x.arc(c.width/2+h.x*k,c.height/2-h.y*k,h.d*k/2,0,Math.PI*2);x.fill();}}}
 
 function imageRefSelectData(){
- if(!imageRefRawData)return;if($('imageRefMode').value==='trim'){imageRefData=imageRefTrimData(imageRefSource,Number($('imageRefThreshold').value));imageRefCleanupNote='Retall exterior · '+imageRefData.trim.sewing.length+' forats circulars candidats'+(imageRefData.trim.openings?.length?' · '+imageRefData.trim.openings.length+' ranures laterals passants':'')+'. Revisa les cotes abans d’imprimir.';imageRefCandidateCache=null;imageRefPaintVector();$('imageRefFidelity').textContent=imageRefCleanupNote;return;}let raw=imageRefRawData,mode=$('imageRefCleanup').value||'auto',W=designNumber('imageRefWidth',2,200),Z=designNumber('imageRefThick',.6,100),D=designNumber('imageRefDepth',.2,10),type=$('imageRefMode').value,title=$('imageRefTitle').value.trim()||'Disseny imatge',first=null,last=null,loops=imageRefLoops(raw);
+ if(!imageRefRawData)return;if($('imageRefMode').value==='trim'){imageRefData=imageRefTrimData(imageRefSource,Number($('imageRefThreshold').value));imageRefCleanupNote='Retall exterior · '+imageRefData.trim.sewing.length+' forats circulars candidats'+(imageRefData.trim.openings?.length?' · '+imageRefData.trim.openings.length+' ranures laterals passants':'')+(imageRefData.trim.outlined?' · contrast '+imageRefData.trim.threshold:'')+'. Revisa les cotes abans d’imprimir.';imageRefCandidateCache=null;imageRefPaintVector();$('imageRefFidelity').textContent=imageRefCleanupNote;return;}let raw=imageRefRawData,mode=$('imageRefCleanup').value||'auto',W=designNumber('imageRefWidth',2,200),Z=designNumber('imageRefThick',.6,100),D=designNumber('imageRefDepth',.2,10),type=$('imageRefMode').value,title=$('imageRefTitle').value.trim()||'Disseny imatge',first=null,last=null,loops=imageRefLoops(raw);
  // Do not downsample, morphologically close letters, or delete counters to force success.
  // Retry with modest sub-pixel simplifications of the same original contours only.
  let levels=mode==='exact'?[.18,.32,.45]:mode==='clean'?[.6,.45,.25]:[.42,.25,.60];
@@ -2606,7 +2612,7 @@ async function imageRefRealJob(simulate){
 }
 function imageRefCandidate(){if(imageRefTimer)imageRefRefresh();if(!imageRefData?.trim&&(!imageRefData?.fidelity||imageRefData.fidelity.iou<.985||imageRefData.fidelity.minMatch<.98))throw Error('No hi ha un contorn amb fidelitat verificada.');if(imageRefCandidateCache?.data===imageRefData&&imageRefCandidateCache.key===imageRefKey())return imageRefCandidateCache.q;return imageRefShape(imageRefData,designNumber('imageRefWidth',2,200),designNumber('imageRefThick',.6,100),$('imageRefMode').value,designNumber('imageRefDepth',.2,10),$('imageRefTitle').value.trim()||imageRefLabel||'Disseny imatge');}
 $('imageRefShortcut').onclick=openImageRefStudio;
-$('imageRefFile').onchange=async e=>{let f=e.target.files?.[0];e.target.value='';if(!f)return;if(!await startBlankProject()){$('imageRefStatus').textContent=$('projectStatus').textContent;return;}let seq=++imageRefSeq;imageRefPending=true;$('imageRefFidelity').textContent='Comprovant els contorns de la nova imatge…';imageRefClear3D('Llegint la nova imatge…');clearImagePlan('Llegint la nova imatge…');$('imageRefStatus').textContent='Llegint imatge…';imageRefExportUI();try{let c=await imageRefDecode(f);if(seq!==imageRefSeq)return;imageRefSource=c;$('imageRefInvert').checked=imageRefAutoInvert(c);imageRefLabel=f.name.replace(/\.[^.]+$/,'').slice(0,80);$('imageRefTitle').value=imageRefLabel;imageRefFit($('imageRefOriginal'),c);if(!$('imageRefInvert').checked){try{if(imageRefOutlinedBadge(imageRefMask(c,Number($('imageRefThreshold').value),false)))$('imageRefMode').value='trim';}catch{}}imageRefRefresh();if(imageRefMesh){$('imageRefStatus').textContent='✓ Plànol i 3D preparats. Carregant la peça al projecte nou…';await imageRefSaveNew(false);}imageRefExportUI();}catch(err){if(seq===imageRefSeq){clearImagePlan('No s’ha pogut llegir la nova imatge.');$('imageRefStatus').textContent=err.message;imageRefExportUI();}}};
+$('imageRefFile').onchange=async e=>{let f=e.target.files?.[0];e.target.value='';if(!f)return;if(!await startBlankProject()){$('imageRefStatus').textContent=$('projectStatus').textContent;return;}let seq=++imageRefSeq;imageRefPending=true;$('imageRefFidelity').textContent='Comprovant els contorns de la nova imatge…';imageRefClear3D('Llegint la nova imatge…');clearImagePlan('Llegint la nova imatge…');$('imageRefStatus').textContent='Llegint imatge…';imageRefExportUI();try{let c=await imageRefDecode(f);if(seq!==imageRefSeq)return;imageRefSource=c;$('imageRefInvert').checked=imageRefAutoInvert(c);imageRefLabel=f.name.replace(/\.[^.]+$/,'').slice(0,80);$('imageRefTitle').value=imageRefLabel;imageRefFit($('imageRefOriginal'),c);if(!$('imageRefInvert').checked){try{if(imageRefFindBadge(c,Number($('imageRefThreshold').value)))$('imageRefMode').value='trim';}catch{}}imageRefRefresh();if(imageRefMesh){$('imageRefStatus').textContent='✓ Plànol i 3D preparats. Carregant la peça al projecte nou…';await imageRefSaveNew(false);}imageRefExportUI();}catch(err){if(seq===imageRefSeq){clearImagePlan('No s’ha pogut llegir la nova imatge.');$('imageRefStatus').textContent=err.message;imageRefExportUI();}}};
 for(let id of ['imageRefThreshold','imageRefInvert','imageRefCleanup'])$(id).addEventListener('input',()=>{imageRefPending=!!imageRefSource;clearTimeout(imageRefTimer);imageRefFinalFiles=null;imageRefExportUI();imageRefTimer=setTimeout(imageRefRefresh,160);});
 for(let id of ['imageRefWidth','imageRefThick','imageRefDepth','imageRefMode','imageRefTitle'])$(id).addEventListener('input',()=>{imageRefPending=!!imageRefSource;clearTimeout(imageRefPreviewTimer);imageRefExportUI();imageRefClear3D('Actualitzant mides…');imageRefPlanReady=false;$('imageRefPlanDownload').disabled=true;imageRefPreviewTimer=setTimeout(()=>{imageRefPreviewTimer=0;try{if(imageRefRawData)imageRefSelectData();imageRefDrawPlan();imageRefExportUI();}catch(e){imageRefClear3D(e.message);$('imageRefPlanNote').textContent=e.message;}},200);});
 $('imageRefPreview').onclick=$('imageRefPlanBuild').onclick=async()=>{if(imageRefPreviewTimer){clearTimeout(imageRefPreviewTimer);imageRefPreviewTimer=0;if(imageRefRawData)imageRefSelectData();}if(imageRefTimer)imageRefRefresh();else imageRefDrawPlan();if(imageRefMesh)await imageRefSaveNew(false);};
