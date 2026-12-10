@@ -4267,7 +4267,7 @@ $('radialPack').onclick=()=>radialInstall(true);
 $('refImportKind').onchange=()=>{$('radialPanel').hidden=$('refImportKind').value!=='radial';$('capPanel').hidden=$('refImportKind').value!=='cap';if($('refImportKind').value==='cap'&&!$('capA').value)capFill(capSpec||cap56());};
 const imageRefLogoUpload=$('imageRefFile').onchange;
 $('imageRefFile').onchange=async e=>{
- let choice=$('refImportKind').value,f=e.target.files?.[0];if(!f)return;if(/\.(json|printlab)$/i.test(f.name)){e.target.value='';return importProjectFiles([f],true);}if(choice==='silhouette'){$('imageRefMode').value='solid';return imageRefLogoUpload(e);}if(choice==='logo')return imageRefLogoUpload(e);
+ let choice=$('refImportKind').value,f=e.target.files?.[0];if(!f)return;if(/\.(json|printlab)$/i.test(f.name)){e.target.value='';return importProjectFiles([f],true);}if(choice==='silhouette'){let seq=++imageRefSeq;if(await capKnownFile(f)){if(seq!==imageRefSeq)return;e.target.value='';capFill(cap56());return capInstall();}if(await radialKnownFile(f)){if(seq!==imageRefSeq)return;e.target.value='';radialFill(radialDisc180());return radialInstall(false);}if(seq!==imageRefSeq||e.target.files?.[0]!==f)return;$('imageRefMode').value='solid';return imageRefLogoUpload(e);}if(choice==='logo')return imageRefLogoUpload(e);
  e.target.value='';if(busy||designPackBusy||autoPrintRunning||usbTesting||vp.loading||projectRestoring)return;
  let source,workerLocal;const seq=++imageRefSeq;try{
  if(await capKnownFile(f)){if(seq!==imageRefSeq)return;capFill(cap56());return capInstall();}
