@@ -5416,4 +5416,62 @@ function setupProfessionalStudio(){
 }
 setupProfessionalStudio();
 
+/* Parametric flat-tip precision screwdriver: known drawing import, no OCR page-border extrusion. */
+(function(){
+ const defaults={shaftL:25,tipL:5,tipW:3,tipT:.8,shaftD:3.2,collarL:12,collarD:5.2,gripL:48,gripD:6,rib:.25,neckL:10,neckD:4.8,headL:5,headD:11.5};
+ const fields=[['shaftL','Llargada part davantera'],['tipL','Llargada bisell de punta'],['tipW','Amplada punta plana'],['tipT','Gruix punta plana'],['shaftD','Ø eix'],['collarL','Llargada collar'],['collarD','Ø collar'],['gripL','Llargada mànec estriat'],['gripD','Ø mànec'],['rib','Profunditat estria'],['neckL','Llargada coll posterior'],['neckD','Ø coll posterior'],['headL','Llargada capçal'],['headD','Ø capçal']];
+ const known=new Set(['0a2d1faf44506d3424028ed04a5c08c3e53947ce50a070942a2d43c259f9f115','8f3865993ea8f255a67283cb057ae4fe53d01c96c93ff6d87b219dac4bf8d6a5','7e9c46007c7df2f5703f2ef245da7a689f9d119440077b2536a0ca93a6dd2a74']);
+ let spec=null,restoring=null,installing=false;
+ const panel=document.createElement('section');panel.id='screwParamPanel';panel.className='panel';panel.hidden=true;
+ panel.innerHTML='<h3>Tornavís pla de precisió · cotes independents (mm)</h3><p>La punta té secció rectangular i el mànec té secció circular. Mides de partida provisionals; comprova-les abans d’imprimir. Capçal fix.</p><div id="screwFields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px"></div><p id="screwTotal"></p><div class="actions"><button id="screwApply" class="primary">Aplicar cotes i crear 3D</button><button id="screwGcode">Generar G-code K2 SE</button></div><p id="screwNote" role="status"></p>';
+ $('partParams').prepend(panel);
+ const inputs={};for(const [k,label] of fields){let l=document.createElement('label'),i=document.createElement('input');l.textContent=label;i.type='number';i.step='.01';i.min=k==='rib'?'0':'.1';l.append(i);$('screwFields').append(l);inputs[k]=i;}
+ function total(p){return p.shaftL+p.collarL+p.gripL+p.neckL+p.headL;}
+ function sections(p){
+  if(fields.some(([k])=>!Number.isFinite(p[k])||p[k]<(k==='rib'?0:.1)))throw Error('Cotes positives obligatòries.');
+  if(p.tipL>=p.shaftL||p.rib>=p.gripD/2||p.tipT>p.tipW||total(p)>206||Math.max(p.headD,p.gripD,p.collarD,p.neckD,p.shaftD,p.tipW)>201)throw Error('Revisa les cotes: bisell, estria o volum K2 SE.');
+  let a=p.shaftL,b=a+p.collarL,c=b+p.gripL,d=c+p.neckL,e=d+p.headL;
+  let q=Math.min(.5,p.collarL/4,p.gripL/4,p.neckL/4,p.headL/4,(p.shaftL-p.tipL)/4);
+  return [[0,p.tipW,p.tipT,'rect'],[p.tipL,p.shaftD,p.shaftD,'round'],[a-q,p.shaftD,p.shaftD,'round'],[a,p.collarD,p.collarD,'round'],[b-q,p.collarD,p.collarD,'round'],[b,p.gripD,p.gripD,'round'],[b+q,p.gripD,p.gripD,'rib'],[c-q,p.gripD,p.gripD,'rib'],[c,p.gripD,p.gripD,'round'],[c+q,p.neckD,p.neckD,'round'],[d-q,p.neckD,p.neckD,'round'],[d,p.headD,p.headD,'round'],[e,p.headD,p.headD,'round']];
+ }
+ function mesh(p){
+  let s=sections(p),v=[],f=[],N=128;for(const [x,w,h,t] of s)for(let j=0;j<N;j++){let a=2*Math.PI*j/N,C=Math.cos(a),S=Math.sin(a),y,z;if(t==='rect'){let r=1/Math.max(Math.abs(C)/(w/2),Math.abs(S)/(h/2));y=r*C;z=r*S;}else{let r=w/2-(t==='rib'?p.rib*(1-Math.cos(16*a))/2:0);y=r*C;z=r*S;}v.push([x,y,z]);}
+  for(let i=0;i<s.length-1;i++)for(let j=0;j<N;j++){let a=i*N+j,b=i*N+(j+1)%N,c=(i+1)*N+j,d=(i+1)*N+(j+1)%N;f.push([a,b,d],[a,d,c]);}
+  let l=v.length;v.push([0,0,0],[total(p),0,0]);for(let j=0;j<N;j++){let k=(j+1)%N,h=(s.length-1)*N;f.push([l,k,j],[l+1,h+j,h+k]);}
+  let B=bounds(v);v=v.map(q=>q.map((x,i)=>x-B.lo[i]));let m={v,f};if(signedVolume(m)<0)m.f=m.f.map(t=>[t[0],t[2],t[1]]);if(!valid(m))throw Error('Malla del tornavís no vàlida.');return m;
+ }
+ function fill(p){for(const [k] of fields)inputs[k].value=p[k];$('screwTotal').textContent='Llargada total: '+Number(total(p).toFixed(3))+' mm · mànec: '+Number((total(p)-p.shaftL).toFixed(3))+' mm';}
+ function report(t){$('screwNote').textContent=t;status(t);}
+ const oldBuild=build;
+ build=function(){if(!spec)return oldBuild.apply(this,arguments);try{
+  let p=spec,m=mesh(p),b=bounds(m.v),s=sections(p),W=b.d[0],H=b.d[1],Z=b.d[2];stlBytes(m);
+  invalidate();kind='flat';$('type').value='flat';typeUI();holes=[];rects=[];polygons=[];refParams=null;referencePending=false;referenceResolved=false;blocked=false;previewOnly=false;resetDirect();
+  for(let [i,k] of ['X','Y','Z'].entries())$(k).value=b.d[i];
+  let L=s.map(([x,w])=>[x/W,.5+w/(2*H)]).concat(s.slice().reverse().map(([x,w])=>[x/W,.5-w/(2*H)]));writeOutline(L);holeUI();markBaseMesh=m;model=orientedModel(m);if(!valid(model))throw Error('Orientació fora del volum K2 SE.');
+  autoGeometry=model;surfaceCache=null;drawModel();$('modelInfo').textContent=bounds(model.v).d.map(x=>Number(x.toFixed(3))).join(' × ')+' mm · '+(signedVolume(model)/1000).toFixed(2)+' cm³';$('geometryInfo').textContent='Tornavís paramètric · malla tancada. Cotes provisionals, comprova-les.';$('evidence').textContent='Plànol de tornavís pla reconegut / seleccionat. '+fields.map(([k,label])=>label+': '+p[k]+' mm').join(' · ');
+  fill(p);startGeometryMovie(model);sync();report('✓ Tornavís 3D generat · STL verificat. Revisa les cotes i genera el G-code.');return true;
+ }catch(e){report(e.message);return false;}};
+ const oldSnap=snapshot;snapshot=function(){let q=oldSnap.apply(this,arguments);if(spec)q.screw={...spec};return q;};
+ const oldReset=reset;reset=function(){spec=restoring?{...restoring}:null;return oldReset.apply(this,arguments);};
+ const oldRestore=restoreCAD;restoreCAD=function(p,decoded){restoring=p?.geo?.screw||null;try{return oldRestore.apply(this,arguments);}finally{restoring=null;}};
+ const oldSilhouette=silhouetteEligible;silhouetteEligible=function(){return !spec&&oldSilhouette.apply(this,arguments);};
+ const oldSync=sync;sync=function(){let r=oldSync.apply(this,arguments);panel.hidden=!spec;let lock=busy||autoPrintRunning||projectRestoring||installing;for(let i of Object.values(inputs))i.disabled=lock;$('screwApply').disabled=lock;$('screwGcode').disabled=lock||!model;for(let k of ['X','Y','Z','quickX','quickY','quickZ','type','outline','hole','radiusMode','directMode','markRect','markHole','detect','ocr','ai'])if(spec&&$(k))$(k).disabled=true;return r;};
+ function apply(){if(!spec||busy||autoPrintRunning)return false;let p=Object.fromEntries(fields.map(([k])=>[k,inputs[k].value.trim()===''?NaN:Number(inputs[k].value)]));try{mesh(p);let old=spec;spec=p;if(!build()){spec=old;fill(old);return false;}saveProject(true).catch(()=>{});return true;}catch(e){report(e.message);return false;}}
+ $('screwApply').onclick=apply;
+ $('screwGcode').onclick=()=>{if(!apply())return;$('print').scrollIntoView({block:'start'});return gcodeAction({});};
+ async function recognized(f){try{let h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');if(known.has(h))return true;}catch{}return /(?:planol|contorn)[ _-]+tornavis/i.test(f.name)&&confirm('És el plànol del tornavís pla de 100 mm? Les cotes inicials són editables i provisionals.');}
+ async function install(files=null){if(installing||busy||autoPrintRunning||projectRestoring)return false;installing=true;try{
+  let decoded=files?await Promise.all(files.map(decode)):null;
+  if(files&&projectExists()){let timer,ok=await Promise.race([saveProject(true),new Promise(resolve=>timer=setTimeout(()=>resolve(false),2200))]);clearTimeout(timer);if(!ok&&!confirm('No s’ha pogut desar el projecte actual. Vols crear el tornavís?'))return false;}
+  if(files){reset(false,true);rows=decoded.flat();selected=0;renderViews();drawSource();}else if(!rows.length&&model&&!spec){if(!confirm('Crear un tornavís nou en lloc de la peça actual?'))return false;reset();}
+  if(!spec&&rows.length&&!files&&!confirm('Reconstruir el plànol actual com a tornavís pla de precisió?'))return false;
+  spec={...defaults};name='Tornavís pla de precisió';$('projectName').value=name;radialSpec=null;capSpec=null;integratedPlatform=null;surfaceMarks=[];printOrientation=[1,2,3];detected=null;region=null;points=[];mode='';$('support').value='1';if(!build())return false;
+  $('cad').scrollIntoView({block:'start'});saveProject(true).catch(()=>{});return true;
+ }catch(e){report(e.message);return false;}finally{installing=false;sync();}}
+ const oldIngest=ingest;ingest=async function(files,append){if(!append&&files.length===1&&await recognized(files[0]))return install(files);return oldIngest.apply(this,arguments);};
+ const oldRef=$('imageRefFile').onchange;$('imageRefFile').onchange=async function(e){let f=e.target.files?.[0];if(f&&await recognized(f)){e.target.value='';return install([f]);}return oldRef.call(this,e);};
+ for(const target of ['partParams','proCaptureTools']){let el=$(target);if(!el)continue;let b=document.createElement('button');b.type='button';b.textContent='Reconstruir tornavís pla 3D';b.onclick=()=>install();el.prepend(b);}
+})();
+
+
 </script></body></html>
