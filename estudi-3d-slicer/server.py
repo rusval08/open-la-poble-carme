@@ -4,7 +4,7 @@ ROOT=pathlib.Path('/opt/creality/squashfs-root')
 ORIGIN='https://estudi-3d-pro-neo.onrender.com'
 MACHINE='Creality K2 SE 0.4 nozzle'
 PROCESS='0.20mm Standard @Creality K2 SE 0.4 nozzle'
-MATERIALS={'PLA':'Generic PLA','PETG':'Generic PETG'}
+MATERIALS={'PLA':'Generic PLA','PETG':'Generic PETG','PLA_SOLID':'Generic PLA · solid','PETG_SOLID':'Generic PETG · solid'}
 LOCK=threading.Lock()
 STATUS={'ready':False,'state':'Iniciant prova del laminador','materials':[],'profile':'Creality Print v7.3.0 / K2 SE 0.4 nozzle'}
 last_jobs=[]
@@ -79,7 +79,10 @@ def slice_file(data,material,support):
         (p/'part.stl').write_bytes(data)
         machine=dict(OFFICIAL['machine'])
         process=dict(OFFICIAL['process'])
-        filament=dict(OFFICIAL[material])
+        solid=material.endswith('_SOLID')
+        filament=dict(OFFICIAL[material.removesuffix('_SOLID')])
+        if solid:
+            process.update(sparse_infill_density='100%',sparse_infill_pattern='rectilinear',wall_loops='5',top_shell_layers='6',bottom_shell_layers='6',top_shell_thickness='1.2',bottom_shell_thickness='1.2',only_one_wall_top='0',outer_wall_speed='50',inner_wall_speed='75',sparse_infill_speed='80',internal_solid_infill_speed='70',top_surface_speed='45')
         if machine.get('printer_model')!='Creality K2 SE' or str(machine.get('printable_height'))!='245': raise RuntimeError('Perfil inesperat')
         process['enable_support']='1' if support else '0'
         for name,obj in [('machine',machine),('process',process),('filament',filament)]:
