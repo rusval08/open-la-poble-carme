@@ -3229,7 +3229,7 @@ $('installApp').onclick=async()=>{
 };
 $('closeInstall').onclick=()=>{$('installPanel').hidden=true;};
 installLabel();
-if(typeof navigator!=='undefined'&&navigator.serviceWorker&&window.isSecureContext)navigator.serviceWorker.register('./sw.js?v=9.42',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+if(typeof navigator!=='undefined'&&navigator.serviceWorker&&window.isSecureContext)navigator.serviceWorker.register('./sw.js?v=9.43',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 const PORTABLE_LIMIT=120*1024*1024;
 function portableRecord(p){
  // Only editable project data, not executable printer commands or a trusted mesh.
@@ -4522,7 +4522,7 @@ function pcbCenterJoint(p){
  const lo=Math.max(...left.map(a=>a.x+a.w/2))+.21,hi=Math.min(...right.map(a=>a.x-a.w/2))-.21;
  const wanted=j.requestedDepth??j.depth;
  if(![wanted,j.clear,j.neck,j.head].every(Number.isFinite)||wanted<3||j.clear<.1||j.clear>1)throw Error('Revisa la llargada i el joc de l’encaix.');
- if(q.rigid){let r=q.rigid;if(![r.aEnd,r.bLength].every(Number.isFinite)||r.bLength<=0)throw Error('Dimensions fixes no vàlides.');j.split=q.L-r.bLength;let max=Math.floor((hi-j.split-j.clear)*100)/100;if(max<3)throw Error('El cos B no deixa espai suficient per al receptor.');j.requestedDepth=wanted;j.depth=Math.min(wanted,max);let lower=[q.posts[3],q.posts[5]],upper=[q.posts[4],q.posts[6]];j.cy=(Math.max(...lower.map(a=>a.y+a.l/2))+Math.min(...upper.map(a=>a.y-a.l/2)))/2;q.joint=j;q.jointCenterRevision=3;pcbRigidSplit(q);return q;}
+ if(q.rigid){let r=q.rigid;if(![r.aEnd,r.bLength].every(Number.isFinite)||r.bLength<=0)throw Error('Dimensions fixes no vàlides.');j.split=q.L-r.bLength;let max=Math.floor((hi-j.split-j.clear)*100)/100;if(max<3)throw Error('El cos B no deixa espai suficient per al receptor.');j.requestedDepth=wanted;j.depth=Math.min(wanted,max);let lower=[q.posts[3],q.posts[5]],upper=[q.posts[4],q.posts[6]];j.cy=(Math.max(...lower.map(a=>a.y+a.l/2))+Math.min(...upper.map(a=>a.y-a.l/2)))/2;pcbFlushJoint(q,j);q.joint=j;q.jointCenterRevision=4;pcbRigidSplit(q);return q;}
  const maxDepth=Math.floor((hi-lo-j.clear)*100)/100;
  if(maxDepth<3)throw Error('No hi ha prou espai per a la unió (mínim 3 mm de cua). Ajusta conjuntament els centres P4–P7 amb la taula X/Y. No es mou cap altre forat.');
  j.requestedDepth=wanted;j.depth=Math.min(wanted,maxDepth);
@@ -4530,7 +4530,7 @@ function pcbCenterJoint(p){
  const ylo=Math.max(...lower.map(a=>a.y+a.l/2)),yhi=Math.min(...upper.map(a=>a.y-a.l/2));
  j.split=Math.round((lo+hi-j.depth-j.clear)/2*100000)/100000;
  j.cy=Math.round((ylo+yhi)/2*100000)/100000;
- q.joint=j;q.jointCenterRevision=3;
+ pcbFlushJoint(q,j);q.joint=j;q.jointCenterRevision=4;
  pcbSplit(q,j.split,j.depth,j.neck,j.head,j.clear);
  return q;
 }
@@ -4555,15 +4555,24 @@ function pcbRigidDistance(p,axis,value){
 function pcbRigidSplit(p){
  const j=p.joint,r=p.rigid,S=j.split,E=r.aEnd,D=j.depth,C=j.clear,cy=j.cy,n=j.neck/2,h=j.head/2;
  if(S<E-1e-6||E<5||S+D+C>p.L-2||n<2||h<n+1||cy-h-C<2||cy+h+C>p.W-2)throw Error('L’encaix no és viable amb aquesta separació. Conserva prou espai entre els cossos.');
- const A=[[0,0],[E,0],[E,cy-n],[S+D,cy-h],[S+D,cy+h],[E,cy+n],[E,p.W],[0,p.W]];
- // Straight bridge from the fixed A body to the B shoulder, followed by a dovetail tip.
- if(S>E+1e-6){A.splice(3,0,[S,cy-n]);A.splice(6,0,[S,cy+n]);}
+ // Extend the joint zone over the full width up to the shoulder. The original rigid cores and hole coordinates remain unchanged.
+ const A=[[0,0],[S,0],[S,cy-n],[S+D,cy-h],[S+D,cy+h],[S,cy+n],[S,p.W],[0,p.W]];
  const B=[[S,0],[p.L,0],[p.L,p.W],[S,p.W],[S,cy+n+C],[S+D+C,cy+h+C],[S+D+C,cy-h-C],[S,cy-n-C]];
  const left=p.posts.slice(0,5),right=p.posts.slice(5);
  if(left.some(a=>a.x+a.w/2>E-.2)||right.some(a=>a.x-a.w/2<S+D+C+.2))throw Error('Un pilar envaeix la zona d’ancoratge. No s’han mogut els altres pilars.');
  let ma=pcbGeometry(p,{outer:A,posts:left}).m,mb=pcbGeometry(p,{outer:B,posts:right}).m;
  const local=m=>{let b=bounds(m.v);return {v:m.v.map(v=>v.map((x,i)=>x-b.lo[i])),f:m.f};};
  return {A,B,mA:local(ma),mB:local(mb),counts:[5,4]};
+}
+function pcbFlushJoint(p,j){
+ if(j.flushRevision===1)return;
+ // Broaden the original default joint, only where the actual transverse clearance permits it.
+ if(j.neck===12&&j.head===18){
+  const maxHead=Math.floor(2*(Math.min(j.cy,p.W-j.cy)-j.clear-3)*100)/100;
+  const head=Math.min(24,maxHead);
+  if(head>=20){j.head=head;j.neck=head-6;}
+ }
+ j.flushRevision=1;
 }
 function pcbEditor(){
  const key='printlab-pcb-v1',known=new Set(['d35fbfe68a9d65641124e63dbc789e256035543bfdb9ff62b926ee9f92cb08ce','d0583dc2e9c554e4850ac0477ea094f5c349ebefb9d829cf57c22ffe7ceb1fbb','e3919c10822a9421a60f6e6299cbf97512a70e00c4ef501d693cfd874efe1936','3a7b3512a5cd6140e533df23ca17aa228006a2412c74842b5cdf5ddf488df4ec']);
@@ -4581,7 +4590,7 @@ function pcbEditor(){
  function read(id,obj){for(let i of $(id).querySelectorAll('input')){let v=i.value.trim().replace(',','.');obj[i.dataset.key]=v===''?NaN:Number(v);}}
  let splitResult=null,splitPlate=null;
  function jointDefaults(){return {split:p.L===300?155:p.L/2,depth:10,neck:12,head:18,clear:.25};}
- function jointFields(){fields('pcbJoint',[['requestedDepth','Llargada desitjada encaix'],['neck','Amplada coll'],['head','Amplada cap'],['clear','Joc per costat']],{...(p.joint||jointDefaults()),requestedDepth:(p.joint||jointDefaults()).requestedDepth??(p.joint||jointDefaults()).depth});let j=p.joint||jointDefaults();$('pcbCenterNote').textContent='Automàtic · centre de l’encaix X '+(j.split+(j.depth+j.clear)/2).toFixed(2)+' mm / Y '+(j.cy??p.W/2).toFixed(2)+' mm · divisió X '+j.split.toFixed(2)+' mm. '+(p.rigid?'Cossos fixos: A '+p.rigid.aEnd.toFixed(2)+' mm / B '+p.rigid.bLength.toFixed(2)+' mm · pont '+(j.split-p.rigid.aEnd).toFixed(2)+' mm. ':'')+'Cua efectiva '+j.depth.toFixed(2)+' mm'+(j.depth<(j.requestedDepth??j.depth)?' (reduïda per l’espai disponible)':'')+'. Els 9 forats mantenen les seves cotes.';}
+ function jointFields(){fields('pcbJoint',[['requestedDepth','Llargada desitjada encaix'],['neck','Amplada coll'],['head','Amplada cap'],['clear','Joc per costat']],{...(p.joint||jointDefaults()),requestedDepth:(p.joint||jointDefaults()).requestedDepth??(p.joint||jointDefaults()).depth});let j=p.joint||jointDefaults();$('pcbCenterNote').textContent='Automàtic · centre de l’encaix X '+(j.split+(j.depth+j.clear)/2).toFixed(2)+' mm / Y '+(j.cy??p.W/2).toFixed(2)+' mm · divisió X '+j.split.toFixed(2)+' mm. '+(p.rigid?'Cossos fixos: A '+p.rigid.aEnd.toFixed(2)+' mm / B '+p.rigid.bLength.toFixed(2)+' mm · extensió d’unió a tota amplada '+(j.split-p.rigid.aEnd).toFixed(2)+' mm. ':'')+'Cua efectiva '+j.depth.toFixed(2)+' mm'+(j.depth<(j.requestedDepth??j.depth)?' (reduïda per l’espai disponible)':'')+'. Els 9 forats mantenen les seves cotes.';}
  let direct=null,undo=[],redo=[];
  let pair=[3,4],pickPair=0,sourceData={},restoring=false,storageBlocked=false;
  const stateKey=key+'-workspace-v2';
@@ -4605,7 +4614,7 @@ function pcbEditor(){
 
  function centerCurrent(){if(!apply())return;try{let q=pcbCenterJoint(p);remember();commit(q);syncFields();persist();$('pcbCenterNote').textContent='✓ Encaix centrat a X '+q.joint.split.toFixed(2)+' mm · cap centre modificat.';}catch(e){$('pcbCenterNote').textContent=e.message;}}
  $('pcbCenterJoint').onclick=centerCurrent;
- function centerOnRestore(){if(p.jointCenterRevision===3)return;try{let q=pcbCenterJoint(p);remember();commit(q);$('pcbCenterNote').textContent='✓ Encaix centrat entre els pilars. S’han conservat les cotes dels 9 centres. Pots desfer el canvi.';}catch(e){$('pcbCenterNote').textContent='No s’ha pogut centrar sense alterar el projecte: '+e.message;}}
+ function centerOnRestore(){if(p.jointCenterRevision===4)return;try{let q=pcbCenterJoint(p);remember();commit(q);$('pcbCenterNote').textContent='✓ Encaix centrat entre els pilars. S’han conservat les cotes dels 9 centres. Pots desfer el canvi.';}catch(e){$('pcbCenterNote').textContent='No s’ha pogut centrar sense alterar el projecte: '+e.message;}}
 let xyDirty=false;
  function xyUI(force=false){if(xyDirty&&!force)return;let el=$('pcbXYRows');el.replaceChildren();for(let [i,a] of p.posts.entries()){let tr=document.createElement('tr'),td=document.createElement('td');td.textContent=(i<5?'A':'B')+' · P'+(i+1);tr.append(td);for(let axis of ['x','y']){let cell=document.createElement('td'),input=document.createElement('input');input.type='text';input.inputMode='decimal';input.value=String(+a[axis].toFixed(5));input.dataset.i=i;input.dataset.axis=axis;input.setAttribute('aria-label','P'+(i+1)+' '+axis.toUpperCase());input.style.cssText='width:100%;min-width:70px;box-sizing:border-box';input.oninput=()=>{xyDirty=true;$('pcbXYStatus').textContent='Cotes pendents: prem Aplicar X/Y.';};input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();applyXY();}};cell.append(input);tr.append(cell);}el.append(tr);}xyDirty=false;}
  function applyXY(){try{let vals=p.posts.map((a,i)=>({i,x:a.x,y:a.y}));for(let input of $('pcbXYRows').querySelectorAll('input')){let str=input.value.trim().replace(',','.');vals[Number(input.dataset.i)][input.dataset.axis]=str===''?NaN:Number(str);}let q=pcbEditXY(p,vals);if(JSON.stringify(q)!==JSON.stringify(p)){remember();commit(q);}xyDirty=false;syncFields();xyUI(true);persist();$('pcbXYStatus').textContent='✓ X/Y aplicades i guardades. B mesurada des de X0 de A. Encaix i 3D actualitzats.';return true;}catch(e){$('pcbXYStatus').textContent=e.message;return false;}}
@@ -4741,7 +4750,7 @@ function focusKeyboard(){let c=$('pcbPlan'+activePart);c.focus({preventScroll:tr
    function poly(L,shift,col){x.beginPath();L.forEach(([a,b],i)=>{let u=ox+(a+shift)*k,v=oy-b*k;i?x.lineTo(u,v):x.moveTo(u,v);});x.closePath();x.fillStyle=col;x.fill();x.strokeStyle='#163a55';x.lineWidth=1.5;x.stroke();}
    x.fillStyle='white';x.fillRect(0,0,c.width,c.height);poly(q.A,0,'#a8cfea');poly(q.B,10,'#b9dcb6');
    g.posts.forEach(a=>{let sh=a.a.x<j.split?0:10;poly(a.box,sh,'#8199ae');poly(a.hex,sh,'white');});
-   x.fillStyle='#153550';x.font='17px system-ui';x.textAlign='center';x.fillText('A · '+q.counts[0]+' blocs',ox+j.split*k/2,35);x.fillText('B · '+q.counts[1]+' blocs',ox+(j.split+(p.L-j.split)/2+10)*k,35);x.fillText('Muntat: '+p.L.toFixed(2)+' × '+p.W+' mm · cua '+j.depth+' mm · joc '+j.clear+' mm',500,250);
+   x.fillStyle='#153550';x.font='17px system-ui';x.textAlign='center';x.fillText('A · '+q.counts[0]+' blocs',ox+j.split*k/2,35);x.fillText('B · '+q.counts[1]+' blocs',ox+(j.split+(p.L-j.split)/2+10)*k,35);x.fillText('Muntat: '+p.L.toFixed(2)+' × '+p.W+' mm · encaix reforçat '+j.depth+' mm · joc '+j.clear+' mm',500,250);
    for(let id of ['pcbSplitA','pcbSplitB'])$(id).disabled=false;
    let result=pcbSplitLayout(q);splitPlate=result;
    let b=$('pcbSplitBed'),ctx=b.getContext('2d'),K=1.6,bx=74,by=382;
@@ -4757,7 +4766,7 @@ function focusKeyboard(){let c=$('pcbPlan'+activePart);c.focus({preventScroll:tr
  function draw(){
   const c=$('pcbTop'),x=c.getContext('2d'),k=Math.min(900/p.L,130/p.W),ox=(c.width-p.L*k)/2,oy=180,pt=([a,b])=>[ox+a*k,oy-b*k];
   function poly(L,fill,stroke){x.beginPath();L.forEach((a,i)=>i?x.lineTo(...pt(a)):x.moveTo(...pt(a)));x.closePath();x.fillStyle=fill;x.fill();x.strokeStyle=stroke;x.lineWidth=1.5;x.stroke();}
-  x.fillStyle='white';x.fillRect(0,0,c.width,c.height);if(p.rigid){let a=pcbRigidSplit(p);poly(a.A,'#e6edf5','#1e3a56');poly(a.B,'#d7e8d5','#1e3a56');}else poly(g.outer,'#e6edf5','#1e3a56');x.font='15px system-ui';x.textAlign='center';x.fillStyle='#153550';x.fillText(p.L+' × '+p.W+' mm  |  base '+p.T+' mm',500,23);
+  x.fillStyle='white';x.fillRect(0,0,c.width,c.height);if(p.rigid){let a=pcbRigidSplit(p);poly(a.A,'#e6edf5','#1e3a56');poly(a.B,'#d7e8d5','#1e3a56');}else poly(g.outer,'#e6edf5','#1e3a56');x.font='15px system-ui';x.textAlign='center';x.fillStyle='#153550';x.fillText(p.L.toFixed(2)+' × '+p.W+' mm  |  base '+p.T+' mm',500,23);
   g.posts.forEach((a,i)=>{poly(a.box,i===selected?'#81c7f7':'#9bb2c9','#163d5b');poly(a.hex,'white','#173654');let [u,v]=pt([a.a.x,a.a.y]);x.fillStyle='#123956';x.fillText('P'+(i+1),u,v+(a.a.y>p.W/2?-a.a.l*k/2-6:a.a.l*k/2+17));});
   pairLine(x,pt,p.posts.map((_,i)=>i));pairUI();
   x.fillStyle='#153550';x.font='14px system-ui';x.textAlign='center';x.fillText('X0',ox,oy+28);let datum=p.joint||jointDefaults(),sx=ox+datum.split*k;x.save();x.setLineDash([4,3]);x.strokeStyle='#0874cc';x.beginPath();x.moveTo(sx,oy-p.W*k-10);x.lineTo(sx,oy+18);x.stroke();x.restore();x.fillText('Unió auto X '+datum.split.toFixed(2),sx,oy+28);
