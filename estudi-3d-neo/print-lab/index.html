@@ -4721,7 +4721,7 @@ let finishBusy=false;
    else $('pcbFinishStatus').textContent=$('mixedStatus').textContent||'No s’ha generat cap fitxer.';
   }catch(e){$('pcbFinishStatus').textContent=e.message;}finally{finishBusy=false;$('pcbFinish').disabled=$('pcbFinishTop').disabled=false;}
  }
- $('pcbFinish').onclick=finishPCB;$('pcbFinishTop').onclick=()=>{$('pcbFinishPanel').scrollIntoView({block:'center',behavior:'smooth'});};
+ $('pcbFinish').onclick=finishPCB;$('pcbFinishTop').onclick=finishPCB;
  $('pcbFinishDownload').onclick=()=>{if(mixedResult&&mixedEntries.some(e=>e.pcbFinal))$('mixedDownload').click();};
  $('pcbFinishSimulate').onclick=()=>{if(mixedResult&&mixedEntries.some(e=>e.pcbFinal))$('mixedSimulate').click();};
  for(let [a,b] of [['pcbFinishMaterial','mixedMaterial'],['pcbFinishSupport','mixedSupport']]){$(a).value=$(b).value;$(a).onchange=()=>{$(b).value=$(a).value;if(g)persist();};$(b).addEventListener('change',()=>$(a).value=$(b).value);}
