@@ -211,7 +211,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     u=UPLOADS.get(token)
                     if u and u['key']!=key: raise ValueError('Identificador de transferència no vàlid')
                     if not u:
-                        if len(UPLOADS)>=2: return self.send_json(429,{'error':'Transferències ocupades'})
+                        if sum(not x['job'] for x in UPLOADS.values())>=2: return self.send_json(429,{'error':'Transferències ocupades'})
+                        if len(UPLOADS)>=32:
+                            done=sorted((k for k,x in UPLOADS.items() if x['job']),key=lambda k:UPLOADS[k]['updated'])
+                            if done:UPLOADS.pop(done[0],None)
                         u={'key':key,'parts':{},'updated':time.time(),'job':None};UPLOADS[token]=u
                     u['updated']=time.time()
                     return self.send_json(200,{'received':list(u['parts']),'job':u['job']})
