@@ -1,4 +1,4 @@
-const CACHE='print-lab-shell-v9.81',ROOT=new URL('./',self.registration.scope).href;
+const CACHE='print-lab-shell-v9.82',ROOT=new URL('./',self.registration.scope).href;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll([ROOT,ROOT+'manifest.webmanifest',ROOT+'brand-192.png',ROOT+'brand-512.png'])).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('print-lab-shell-')&&key!==CACHE)await caches.delete(key);await self.clients.claim();})());});
 self.addEventListener('fetch',e=>{
