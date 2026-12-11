@@ -5455,7 +5455,18 @@ setupProfessionalStudio();
  const oldReset=reset;reset=function(){spec=restoring?{...restoring}:null;return oldReset.apply(this,arguments);};
  const oldRestore=restoreCAD;restoreCAD=function(p,decoded){restoring=p?.geo?.screw||null;try{return oldRestore.apply(this,arguments);}finally{restoring=null;}};
  const oldSilhouette=silhouetteEligible;silhouetteEligible=function(){return !spec&&oldSilhouette.apply(this,arguments);};
- const oldSync=sync;sync=function(){let r=oldSync.apply(this,arguments);panel.hidden=!spec;let lock=busy||autoPrintRunning||projectRestoring||installing;for(let i of Object.values(inputs))i.disabled=lock;$('screwApply').disabled=lock;$('screwGcode').disabled=lock||!model;for(let k of ['X','Y','Z','quickX','quickY','quickZ','type','outline','hole','radiusMode','directMode','markRect','markHole','detect','ocr','ai'])if(spec&&$(k))$(k).disabled=true;return r;};
+ let screwWasActive=false;
+ const oldSync=sync;sync=function(){if(!spec&&screwWasActive){for(let k of ['outline','hole'])$(k).disabled=false;}let r=oldSync.apply(this,arguments);panel.hidden=!spec;let lock=busy||autoPrintRunning||projectRestoring||installing;for(let i of Object.values(inputs))i.disabled=lock;$('screwApply').disabled=lock;$('screwGcode').disabled=lock||!model;for(let k of ['X','Y','Z','quickX','quickY','quickZ','type','outline','hole','radiusMode','directMode','markRect','markHole','detect','ocr','ai'])if(spec&&$(k))$(k).disabled=true;screwWasActive=!!spec;return r;};
+ const oldDetail=drawDetailViews;drawDetailViews=function(){
+  if(!spec||!model)return oldDetail.apply(this,arguments);
+  const p=spec,s=sections(p),L=total(p),D=Math.max(p.headD,p.gripD,p.collarD,p.neckD,p.shaftD,p.tipW);
+  for(const [id,index,label] of [['viewTop',1,'Planta'],['viewFront',2,'Alçat'],['viewSide',0,'Punta plana · secció frontal']]){
+   const c=$(id);if(!c)continue;const x=c.getContext('2d');x.fillStyle='#0a1726';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#e8f4ff';x.lineWidth=1.5;x.fillStyle='#e8f4ff';x.font='12px system-ui';x.textAlign='center';
+   if(index){let k=Math.min((c.width-28)/L,(c.height-38)/D),px=a=>(c.width-L*k)/2+a*k,py=a=>c.height/2-a*k;let P=s.map(q=>[q[0],q[index]/2]).concat(s.slice().reverse().map(q=>[q[0],-q[index]/2]));x.beginPath();P.forEach(([a,b],i)=>i?x.lineTo(px(a),py(b)):x.moveTo(px(a),py(b)));x.closePath();x.stroke();}
+   else {let k=Math.min((c.width-30)/p.tipW,(c.height-46)/p.tipT);x.strokeRect((c.width-p.tipW*k)/2,(c.height-p.tipT*k)/2,p.tipW*k,p.tipT*k);x.fillText(p.tipW+' × '+p.tipT+' mm',c.width/2,c.height-8);}
+   x.fillText(label,c.width/2,13);
+  }
+ };
  function apply(){if(!spec||busy||autoPrintRunning)return false;let p=Object.fromEntries(fields.map(([k])=>[k,inputs[k].value.trim()===''?NaN:Number(inputs[k].value)]));try{mesh(p);let old=spec;spec=p;if(!build()){spec=old;fill(old);return false;}saveProject(true).catch(()=>{});return true;}catch(e){report(e.message);return false;}}
  $('screwApply').onclick=apply;
  $('screwGcode').onclick=()=>{if(!apply())return;$('print').scrollIntoView({block:'start'});return gcodeAction({});};
