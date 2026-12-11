@@ -3229,7 +3229,7 @@ $('installApp').onclick=async()=>{
 };
 $('closeInstall').onclick=()=>{$('installPanel').hidden=true;};
 installLabel();
-if(typeof navigator!=='undefined'&&navigator.serviceWorker&&window.isSecureContext)navigator.serviceWorker.register('./sw.js?v=9.30',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+if(typeof navigator!=='undefined'&&navigator.serviceWorker&&window.isSecureContext)navigator.serviceWorker.register('./sw.js?v=9.31',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 const PORTABLE_LIMIT=120*1024*1024;
 function portableRecord(p){
  // Only editable project data, not executable printer commands or a trusted mesh.
@@ -4418,4 +4418,82 @@ designTypeUI();
 reset();
 initProjects().catch(e=>projectMessage(e.message));
 {let q=new URLSearchParams(window.location.search),e=q.get('editor');if(q.get('piece')==='clockMinute'){clockInstall(0);}else if(q.get('piece')==='clockHour'){clockInstall(1);}else if(q.get('piece')==='cap56'){capFill(cap56());capInstall();}else if(q.get('piece')==='disc180'){openImageRefStudio();radialFill(radialDisc180());radialInstall(false);}else if(e==='marks')openMarkStudio();else if(e==='image')openImageRefStudio();}
+function pcbDefaults(){return {L:300,W:38,T:4,posts:[[16.8,17.1],[56.3,17.1],[81.2,24.7],[136.9,5.8],[136.9,32.4],[174.2,6],[174.2,32.5],[289.9,17.2],[294,32.7]].map(([x,y])=>({x,y,w:8,l:8,h:25,af:3,d:4,rot:0}))};}
+function pcbGeometry(p){
+ const quant=x=>Math.round(x*32768)/32768,rect=(x,y,w,l)=>[[x-w/2,y-l/2],[x+w/2,y-l/2],[x+w/2,y+l/2],[x-w/2,y+l/2]].map(a=>a.map(quant));
+ const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
+ if(!p||![p.L,p.W].every(v=>finite(v,2,1000))||!finite(p.T,.8,200)||!Array.isArray(p.posts)||p.posts.length!==9)throw Error('Revisa la base i els 9 suports.');
+ const outer=rect(p.L/2,p.W/2,p.L,p.W),z0=quant(p.T),posts=[];
+ for(let [i,a] of p.posts.entries()){
+  let label='P'+(i+1)+': ';
+  if(!a||![a.x,a.y].every(v=>finite(v,0,1000))||![a.w,a.l,a.h,a.af,a.d].every(v=>finite(v,.2,500))||!finite(a.rot,-360,360))throw Error(label+'cotes incorrectes.');
+  if(a.x-a.w/2<.2||a.x+a.w/2>p.L-.2||a.y-a.l/2<.2||a.y+a.l/2>p.W-.2)throw Error(label+'el bloc ha de quedar dins la base.');
+  if(a.d>a.h-.8)throw Error(label+'conserva almenys 0,8 mm de fons dins el bloc.');
+  let hex=Array.from({length:6},(_,j)=>{let t=(a.rot+j*60)*Math.PI/180,R=a.af/Math.sqrt(3);return [quant(a.x+R*Math.cos(t)),quant(a.y+R*Math.sin(t))];});
+  if(hex.some(([x,y])=>Math.abs(x-a.x)>a.w/2-.8||Math.abs(y-a.y)>a.l/2-.8))throw Error(label+'deixa almenys 0,8 mm de paret.');
+  for(let b of posts)if(Math.abs(a.x-b.a.x)<(a.w+b.a.w)/2+.2&&Math.abs(a.y-b.a.y)<(a.l+b.a.l)/2+.2)throw Error(label+'els blocs no poden tocar-se.');
+  posts.push({a,box:rect(a.x,a.y,a.w,a.l),hex,top:quant(p.T+a.h),floor:quant(p.T+a.h-a.d)});
+ }
+ let m={v:[],f:[]};
+ function triangle(a,b,c){let n=m.v.length;m.v.push(a,b,c);m.f.push([n,n+1,n+2]);}
+ function cap(loops,z,up){let q=cadTriangulate(loops,1,true);for(let t of q.f){if(!t.every(i=>q.v[i][2]===1))continue;let v=t.map(i=>[q.v[i][0],q.v[i][1],z]);triangle(v[0],v[up?1:2],v[up?2:1]);}}
+ function wall(loop,lo,hi,out=true){let A=out?loop:[...loop].reverse();for(let i=0;i<A.length;i++){let j=(i+1)%A.length,a=[...A[i],lo],b=[...A[j],lo],c=[...A[j],hi],d=[...A[i],hi];triangle(a,b,c);triangle(a,c,d);}}
+ cap([outer],0,false);wall(outer,0,z0);cap([outer,...posts.map(a=>a.box)],z0,true);
+ for(let a of posts){wall(a.box,z0,a.top);cap([a.box,a.hex],a.top,true);wall(a.hex,a.floor,a.top,false);cap([a.hex],a.floor,true);}
+ if(!meshVerified(m)||!singleSolid(m))throw Error('La malla no és un sòlid tancat. Revisa les cotes.');
+ return {m,outer,posts};
+}
+function pcbFit(L,W,X=220,Y=215){
+ let best={score:Infinity};for(let i=0;i<=9000;i++){let t=i*Math.PI/18000,c=Math.cos(t),s=Math.sin(t),w=L*c+W*s,h=L*s+W*c,score=Math.max(w/X,h/Y);if(score<best.score)best={score,w,h,angle:i/100};}
+ return best;
+}
+function pcbSTL(m){
+ if(!meshVerified(m)||!singleSolid(m))throw Error('Malla no vàlida.');
+ let b=new ArrayBuffer(84+m.f.length*50),d=new DataView(b);new Uint8Array(b).set(new TextEncoder().encode('Print Lab Pro PCB - mm'));d.setUint32(80,m.f.length,true);
+ for(let [i,f] of m.f.entries()){let p=f.map(j=>m.v[j]);[...normal(...p),...p.flat()].forEach((v,j)=>d.setFloat32(84+i*50+j*4,v,true));}return b;
+}
+function pcbEditor(){
+ const key='printlab-pcb-v1',known=new Set(['e3919c10822a9421a60f6e6299cbf97512a70e00c4ef501d693cfd874efe1936','3a7b3512a5cd6140e533df23ca17aa228006a2412c74842b5cdf5ddf488df4ec']);
+ let p=pcbDefaults(),g=null,selected=0,sourceSeq=0,referenceURL='';
+ const panel=document.createElement('section');panel.id='pcbToolEditor';panel.className='panel';panel.hidden=true;panel.style.cssText='grid-column:1/-1;min-width:0;scroll-margin:12px;padding:12px';
+ panel.innerHTML=`<h2>Útil PCB · 9 blocs reforçats</h2><p class="notice">Plantilla paramètrica del plànol aprovat, no extrusió de la fotografia. Origen inferior esquerre. Cotes en mm, excepte el gir. Verifica les estimacions amb calibre.</p><div class="actions"><button type="button" id="pcbUpload" class="primary">Pujar plànol PCB / projecte</button><input id="pcbInput" type="file" accept="image/*,.json" hidden><button type="button" id="pcbReset">Restablir plantilla</button><button type="button" id="pcbClose">Tancar</button></div><img id="pcbReference" alt="Plànol original" hidden style="max-width:100%;max-height:180px;object-fit:contain;background:white;margin:8px 0"><div id="pcbBase" class="params"></div><canvas id="pcbTop" width="1000" height="230" style="width:100%;height:auto;background:white;border-radius:4px" aria-label="Planta acotada; toca un bloc per editar-lo"></canvas><div class="actions" id="pcbSelect"></div><h3 id="pcbPostTitle">Bloc P1</h3><div id="pcbPost" class="params"></div><div class="actions"><button id="pcbApply" class="primary" type="button">Aplicar cotes · regenerar 2D i 3D</button><button id="pcbAll" type="button">Copiar mides del bloc a tots</button></div><canvas id="pcb3D" style="width:100%;max-height:360px;object-fit:contain;background:#102334" aria-label="Model 3D de l’útil"></canvas><p id="pcbNote" class="notice" role="status" aria-live="polite"></p><h3>Col·locació diagonal a la base K2 SE</h3><canvas id="pcbPlate" width="500" height="420" style="width:100%;max-width:500px;background:white" aria-label="Comprovació de l’espai de la peça a la base"></canvas><p id="pcbBed" class="notice"></p><div class="actions"><button id="pcbExport" type="button" class="primary">Descarregar STL original</button><button id="pcbRotate" type="button">Descarregar STL diagonal (si hi cap)</button><button id="pcbSave" type="button">Descarregar projecte editable JSON</button></div>`;
+ $('plans').before(panel);
+ const button=document.createElement('button');button.type='button';button.className='primary';button.textContent='Útil PCB · 9 forats hexagonals';button.style.margin='5px';$('partParams').prepend(button);
+ const shortcut=document.createElement('button');shortcut.type='button';shortcut.className='primary';shortcut.textContent='Útil PCB · plànol amb 9 hexàgons';$('plans').prepend(shortcut);
+ const postFields=[['x','Centre X'],['y','Centre Y'],['w','Amplada bloc X'],['l','Amplada bloc Y'],['h','Altura del bloc'],['af','Hexàgon entre cares'],['d','Profunditat cega'],['rot','Gir hexàgon (°)']];
+ function fields(id,arr,obj){let el=$(id);el.replaceChildren();for(let [k,label] of arr){let l=document.createElement('label'),i=document.createElement('input');l.textContent=label;i.type='number';i.step='.01';i.value=obj[k];i.dataset.key=k;l.append(i);el.append(l);}}
+ function baseFields(){fields('pcbBase',[['L','Llargada base'],['W','Amplada base'],['T','Gruix base']],p);}
+ function choose(i){if(!apply())return;selected=i;postFieldsUI();draw();}
+ function postFieldsUI(){$('pcbPostTitle').textContent='Bloc P'+(selected+1)+' · cavitat hexagonal cega';$('pcbPost').replaceChildren();fields('pcbPost',postFields,p.posts[selected]);$('pcbSelect').replaceChildren();p.posts.forEach((a,i)=>{let b=document.createElement('button');b.type='button';b.textContent='P'+(i+1);b.className=i===selected?'primary':'';b.onclick=()=>choose(i);$('pcbSelect').append(b);});}
+ function read(id,obj){for(let i of $(id).querySelectorAll('input'))obj[i.dataset.key]=i.value.trim()===''?NaN:Number(i.value);}
+ function draw(){
+  const c=$('pcbTop'),x=c.getContext('2d'),k=Math.min(900/p.L,130/p.W),ox=(c.width-p.L*k)/2,oy=180,pt=([a,b])=>[ox+a*k,oy-b*k];
+  function poly(L,fill,stroke){x.beginPath();L.forEach((a,i)=>i?x.lineTo(...pt(a)):x.moveTo(...pt(a)));x.closePath();x.fillStyle=fill;x.fill();x.strokeStyle=stroke;x.lineWidth=1.5;x.stroke();}
+  x.fillStyle='white';x.fillRect(0,0,c.width,c.height);poly(g.outer,'#e6edf5','#1e3a56');x.font='15px system-ui';x.textAlign='center';x.fillStyle='#153550';x.fillText(p.L+' × '+p.W+' mm  |  base '+p.T+' mm',500,23);
+  g.posts.forEach((a,i)=>{poly(a.box,i===selected?'#81c7f7':'#9bb2c9','#163d5b');poly(a.hex,'white','#173654');let [u,v]=pt([a.a.x,a.a.y]);x.fillStyle='#123956';x.fillText('P'+(i+1),u,v+(a.a.y>p.W/2?-a.a.l*k/2-6:a.a.l*k/2+17));});
+  c.onclick=e=>{let b=c.getBoundingClientRect(),X=(e.clientX-b.left)*c.width/b.width,Y=(e.clientY-b.top)*c.height/b.height;let i=g.posts.findIndex(a=>{let [u,v]=pt([a.a.x,a.a.y]);return Math.abs(u-X)<Math.max(14,a.a.w*k/2)&&Math.abs(v-Y)<Math.max(14,a.a.l*k/2)});if(i>=0)choose(i);};
+  freePreview($('pcb3D'),g.m);
+  let fit=pcbFit(p.L,p.W),z=bounds(g.m.v).d[2],ok=fit.score<=1&&z<=245;
+  let b=$('pcbPlate'),ctx=b.getContext('2d'),t=fit.angle*Math.PI/180,K=Math.min(360/Math.max(220,fit.w),335/Math.max(215,fit.h)),cx=250,cy=210;
+  ctx.fillStyle='white';ctx.fillRect(0,0,500,420);ctx.fillStyle='#e3edf5';ctx.fillRect(cx-110*K,cy-107.5*K,220*K,215*K);ctx.strokeStyle='#234d72';ctx.lineWidth=2;ctx.strokeRect(cx-110*K,cy-107.5*K,220*K,215*K);
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-t);ctx.fillStyle=ok?'#19875488':'#b9434388';ctx.fillRect(-p.L*K/2,-p.W*K/2,p.L*K,p.W*K);ctx.strokeStyle=ok?'#147447':'#a32222';ctx.strokeRect(-p.L*K/2,-p.W*K/2,p.L*K,p.W*K);ctx.restore();
+  ctx.fillStyle='#183550';ctx.font='16px system-ui';ctx.textAlign='center';ctx.fillText('K2 SE · 220 × 215 mm',250,22);ctx.fillText(fit.angle.toFixed(2)+'° · '+fit.w.toFixed(1)+' × '+fit.h.toFixed(1)+' mm',250,402);
+  $('pcbBed').textContent=(ok?'Hi cap geomètricament, sense marge d’impressió. Revisa brim i separacions.':'No hi cap sencera i plana. Cal una base més gran o dividir la peça. No es redueix l’escala.')+' Angle òptim: '+fit.angle.toFixed(2)+'°. Petjada '+fit.w.toFixed(1)+' × '+fit.h.toFixed(1)+' mm. Altura '+z.toFixed(2)+' mm.';
+  $('pcbRotate').disabled=!ok;
+ }
+ function commit(q){let next=pcbGeometry(q);p=q;g=next;draw();try{localStorage.setItem(key,JSON.stringify(p));}catch{}$('pcbNote').textContent='✓ 9 cavitats cegues · malla tancada d’una sola peça · '+bounds(g.m.v).d.map(x=>+x.toFixed(3)).join(' × ')+' mm. Cotes encara pendents de verificació física.';}
+ function apply(all=false){try{let q=JSON.parse(JSON.stringify(p));read('pcbBase',q);read('pcbPost',q.posts[selected]);if(all===true){let a=q.posts[selected];for(let b of q.posts)for(let k of ['w','l','h','af','d','rot'])b[k]=a[k];}commit(q);return true;}catch(e){$('pcbNote').textContent=e.message;return false;}}
+ function open(){panel.hidden=false;if(!g){try{let q=JSON.parse(localStorage.getItem(key));if(q)commit(q);}catch{}if(!g)commit(pcbDefaults());baseFields();postFieldsUI();}panel.scrollIntoView({block:'start',behavior:'smooth'});}
+ async function load(f){if(!f)return;let seq=++sourceSeq;open();try{if(/\.json$/i.test(f.name)){let a=JSON.parse(await f.text());if(seq!==sourceSeq)return;if(a.format!=='printlab-pcb-v1')throw Error('No és un projecte PCB compatible.');commit(a.params);}else{let c=await imageRefDecode(f);if(seq!==sourceSeq)return;if(referenceURL)URL.revokeObjectURL(referenceURL);referenceURL=URL.createObjectURL(f);$('pcbReference').src=referenceURL;$('pcbReference').hidden=false;commit(pcbDefaults());$('pcbNote').textContent+=' Plantilla de referència carregada; no s’han deduït cotes noves de la imatge.';}selected=0;baseFields();postFieldsUI();draw();}catch(e){$('pcbNote').textContent=e.message;}}
+ async function matches(f){if(!f||f.size>20e6)return false;if(/planol.util.pcb.300x38|util.pcb.300x38.quadrats/i.test(f.name))return true;try{let a=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());return known.has(Array.from(new Uint8Array(a),v=>v.toString(16).padStart(2,'0')).join(''));}catch{return false;}}
+ for(let id of ['files','imageRefFile']){let el=$(id),original=el.onchange;el.onchange=async function(e){let f=el.files?.[0];if(el.files?.length===1&&await matches(f)){if(el.files?.[0]!==f)return;el.value='';return load(f);}if(el.files?.[0]===f)return original?.call(el,e);};}
+ button.onclick=shortcut.onclick=open;$('pcbClose').onclick=()=>panel.hidden=true;$('pcbUpload').onclick=()=>$('pcbInput').click();$('pcbInput').onchange=e=>{let f=e.target.files?.[0];e.target.value='';load(f);};
+ $('pcbReset').onclick=()=>{if(!confirm('Restablir les cotes inicials del plànol?'))return;commit(pcbDefaults());selected=0;baseFields();postFieldsUI();};
+ $('pcbApply').onclick=()=>apply();$('pcbAll').onclick=()=>apply(true);
+ $('pcbExport').onclick=()=>{if(!apply())return;try{openSafeDownload(new Blob([pcbSTL(g.m)],{type:'application/octet-stream'}),'Util-PCB-'+p.L+'x'+p.W+'-PROVA.stl');}catch(e){$('pcbNote').textContent=e.message;}};
+ $('pcbRotate').onclick=()=>{if(!apply())return;let fit=pcbFit(p.L,p.W);if(fit.score>1||bounds(g.m.v).d[2]>245)return;try{let t=fit.angle*Math.PI/180,C=Math.cos(t),S=Math.sin(t),v=g.m.v.map(([x,y,z])=>[x*C-y*S,x*S+y*C,z]),b=bounds(v),m={v:v.map(q=>q.map((x,i)=>x-b.lo[i])),f:g.m.f};openSafeDownload(new Blob([pcbSTL(m)],{type:'application/octet-stream'}),'Util-PCB-diagonal-PROVA.stl');}catch(e){$('pcbNote').textContent=e.message;}};
+ $('pcbSave').onclick=()=>{if(!apply())return;folderDownload(new Blob([JSON.stringify({format:'printlab-pcb-v1',params:p},null,2)],{type:'application/json'}),'util-pcb-editable.json');};
+ if(new URLSearchParams(location.search).get('piece')==='pcb300')open();
+}
+pcbEditor();
 </script></body></html>
