@@ -4735,7 +4735,7 @@ function focusKeyboard(){let c=$('pcbPlan'+activePart);c.focus({preventScroll:tr
   };
   function finish(e,cancel=false){let d=dragState;if(!d||d.c!==c||d.id!==e.pointerId)return;dragState=null;try{c.releasePointerCapture?.(e.pointerId);}catch{}if(!d.started)return;dragClickUntil=Date.now()+500;c.getContext('2d').putImageData(d.base,0,0);if(cancel){$('pcbDragStatus').textContent='Moviment cancel·lat.';return;}
    try{let q;if(d.mode==='annotation'){q=JSON.parse(JSON.stringify(p));q.annotations=q.annotations||{};let k=part+':'+d.t.ann,old=Number(q.annotations[k]||0),v=old+(d.t.annAxis==='x'?d.dx*K:-d.dy*(d.t.z?zK:K));q.annotations[k]=Math.max(-45,Math.min(45,v));}
-    else q=pcbDragChange(p,part,d.t,d.dx,d.dy);
+    else q=pcbDragChange(p,part,d.t,d.dx,d.dy,$('pcbSizeFit').checked);
     remember();if(d.t.index>=0)selected=d.t.index;commit(q);syncFields();focusKeyboard();$('pcbDragStatus').textContent=d.mode==='annotation'?'✓ Línia de cota moguda. Geometria intacta.':'✓ Cotes actualitzades a 0,01 mm. Models 3D regenerats.';
    }catch(err){$('pcbDragStatus').textContent=err.message+' No s’ha modificat la peça.';}
   }
